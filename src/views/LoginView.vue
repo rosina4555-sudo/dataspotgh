@@ -58,9 +58,9 @@ async function submit() {
           <template v-if="!done">
             <div class="flex justify-center" aria-hidden="true">
               <svg viewBox="0 0 180 120" class="h-24 w-auto">
-                <circle cx="90" cy="60" r="46" fill="#15223a" />
+                <circle cx="90" cy="60" r="46" fill="#1e2939" />
                 <rect x="60" y="24" width="60" height="86" rx="12" fill="#ffd12e" />
-                <rect x="68" y="34" width="44" height="66" rx="8" fill="#0b1220" />
+                <rect x="68" y="34" width="44" height="66" rx="8" fill="#182232" />
                 <rect x="78" y="48" width="24" height="20" rx="5" fill="#ffd12e" />
                 <path
                   d="M82 48v-5a8 8 0 0 1 16 0v5"
@@ -68,7 +68,7 @@ async function submit() {
                   stroke="#ffd12e"
                   stroke-width="3"
                 />
-                <circle cx="90" cy="58" r="3" fill="#0b1220" />
+                <circle cx="90" cy="58" r="3" fill="#182232" />
                 <rect x="78" y="76" width="24" height="5" rx="2.5" fill="#cfd9ea" />
                 <rect x="84" y="86" width="12" height="5" rx="2.5" fill="#ffd12e" />
                 <circle cx="36" cy="40" r="8" fill="#2f6da8" />

@@ -65,7 +65,7 @@ async function submit() {
             <div class="flex justify-center" aria-hidden="true">
               <svg viewBox="0 0 180 120" class="h-24 w-auto">
                 <rect x="48" y="10" width="70" height="100" rx="12" fill="#ffd12e" />
-                <rect x="56" y="20" width="54" height="80" rx="8" fill="#0b1220" />
+                <rect x="56" y="20" width="54" height="80" rx="8" fill="#182232" />
                 <circle cx="83" cy="45" r="11" fill="#ffd12e" />
                 <path d="M67 70a16 16 0 0 1 32 0z" fill="#ffd12e" />
                 <rect x="68" y="78" width="30" height="5" rx="2.5" fill="#cfd9ea" />
@@ -74,7 +74,7 @@ async function submit() {
                 <path
                   d="M29 88l5 5 9-10"
                   fill="none"
-                  stroke="#070c17"
+                  stroke="#101828"
                   stroke-width="3"
                   stroke-linecap="round"
                   stroke-linejoin="round"

@@ -66,37 +66,62 @@ const memberPerks = [
         class="page-wrap relative grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:py-24"
       >
         <div>
-          <p
-            class="inline-flex items-center gap-2 rounded-full border border-sun-400/35 bg-sun-400/10 px-3.5 py-1.5 text-sm font-medium text-sun-300"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              class="size-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z" />
-            </svg>
-            No account needed
-          </p>
-
           <h1
-            class="mt-5 font-display text-4xl leading-[1.05] font-bold tracking-tight text-mist-50 sm:text-5xl lg:text-6xl"
+            class="font-display text-4xl leading-[1.05] font-bold tracking-tight text-mist-50 sm:text-5xl lg:text-6xl"
           >
-            Buy data.<br />
-            <span class="text-sun-400">Skip the sign-up.</span>
+            Buy Data <span class="text-sun-400">Bundles</span>
           </h1>
 
-          <p class="mt-5 max-w-xl text-lg leading-relaxed text-mist-300">
-            Pick a bundle, pay with Mobile Money, and get data on your number in minutes. All four
-            networks, one checkout.
+          <p class="mt-4 text-base font-medium text-mist-300 sm:text-lg">
+            No account needed <span class="mx-1.5 text-sun-400">•</span> Pay via MoMo
+            <span class="mx-1.5 text-sun-400">•</span> 24/7 service
           </p>
 
-          <div class="mt-8 flex flex-wrap items-center gap-3">
+          <div class="mt-7 rounded-2xl border border-ink-700 bg-ink-900/70 p-4 sm:p-5">
+            <p class="flex items-center gap-2 text-xs font-semibold tracking-widest text-mist-400 uppercase">
+              <span class="size-2 rounded-full bg-mint-400" aria-hidden="true"></span>
+              Estimated delivery
+            </p>
+            <p
+              class="mt-2 flex items-center gap-2 font-display text-base leading-snug font-bold text-mint-400 sm:text-lg"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4 shrink-0 text-sun-400"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+              </svg>
+              Deliveries are fast right now — arriving within minutes.
+            </p>
+
+            <div class="mt-4 divide-y divide-ink-700 overflow-hidden rounded-xl border border-ink-700 bg-ink-850/60">
+              <div class="flex items-center gap-2 px-3.5 py-2.5 text-sm">
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-3.5 shrink-0 text-sun-400"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" />
+                </svg>
+                <span class="font-semibold text-sun-400">Fast lane · 15 min</span>
+                <span class="num ml-auto hidden text-xs text-mist-400 sm:inline">
+                  #2418434 · placed 10:14 → delivered 10:29
+                </span>
+              </div>
+              <div class="flex items-center gap-2 px-3.5 py-2.5 text-sm">
+                <span class="size-3 shrink-0 rounded-full bg-net-airtel" aria-hidden="true"></span>
+                <span class="font-semibold text-mist-200">Standard queue · 16 min</span>
+                <span class="num ml-auto hidden text-xs text-mist-400 sm:inline">
+                  #664938 · placed 10:17 → delivered 10:32
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3">
             <a
               href="#bundles"
               class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-6 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
@@ -118,17 +143,47 @@ const memberPerks = [
             </a>
             <a
               href="#track"
-              class="inline-flex items-center rounded-xl border border-ink-600 bg-ink-900/60 px-6 py-3.5 text-base font-semibold text-mist-100 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-300"
+              class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/60 px-6 py-3.5 text-base font-semibold text-mist-100 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-300"
             >
-              Track an order
+              <svg
+                viewBox="0 0 24 24"
+                class="size-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              Track order
             </a>
           </div>
 
-          <ul class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-mist-400">
-            <li class="flex items-center gap-2">
+          <details class="group mt-5 rounded-2xl border border-ink-700 bg-ink-850/70 px-4 py-3.5 sm:px-5">
+            <summary
+              class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-mist-100 sm:text-base"
+            >
+              <span class="flex items-center gap-2">
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-4 shrink-0 text-net-airtel"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3l7 3v6c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6l7-3z" />
+                </svg>
+                Good to know before you buy
+              </span>
               <svg
                 viewBox="0 0 24 24"
-                class="size-4 text-sun-400"
+                class="size-4 shrink-0 text-mist-400 transition-transform duration-150 group-open:rotate-180"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2.2"
@@ -136,70 +191,48 @@ const memberPerks = [
                 stroke-linejoin="round"
                 aria-hidden="true"
               >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
+                <path d="M6 9l6 6 6-6" />
               </svg>
-              Checkout in under a minute
-            </li>
-            <li class="flex items-center gap-2">
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4 text-sun-400"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-              Mobile Money and card
-            </li>
-            <li class="flex items-center gap-2">
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4 text-sun-400"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-              Track every order by reference
-            </li>
-          </ul>
+            </summary>
+            <ul class="mt-3 space-y-1.5 text-sm leading-relaxed text-mist-300">
+              <li>Data lands in minutes. Most orders take less than 15 minutes.</li>
+              <li>Enter only a name and the number that gets the data. No account is needed.</li>
+              <li>Check the number before you pay. Sent data cannot be moved to another number.</li>
+            </ul>
+          </details>
         </div>
 
-        <div class="relative mx-auto h-80 w-full max-w-sm sm:h-96" aria-hidden="true">
+        <div class="relative mx-auto h-80 w-full max-w-md sm:h-96" aria-hidden="true">
           <div
-            class="absolute top-0 right-0 hidden w-56 rotate-6 rounded-2xl bg-net-telecel p-4 opacity-85 shadow-xl sm:block"
+            class="absolute top-0 right-0 w-40 rotate-6 rounded-2xl bg-net-telecel p-3.5 shadow-xl ring-1 ring-white/10 sm:w-52 sm:p-4"
           >
             <span
-              class="inline-flex items-center rounded-full border-2 border-white/80 px-2.5 py-0.5 font-display text-xs font-bold text-white"
+              class="inline-flex items-center rounded-full border-2 border-white/80 px-2.5 py-0.5 font-display text-[11px] font-bold text-white sm:text-xs"
             >
               Telecel
             </span>
-            <p class="mt-3 font-display text-2xl font-bold text-white">2GB</p>
-            <p class="num mt-1 text-sm text-white/75">GH₵ 8.20</p>
+            <p class="mt-2.5 font-display text-xl font-bold text-white sm:mt-3 sm:text-2xl">
+              2GB
+            </p>
+            <p class="num mt-0.5 text-xs text-white/75 sm:mt-1 sm:text-sm">GH₵ 8.20</p>
           </div>
 
           <div
-            class="absolute bottom-4 left-0 hidden w-56 -rotate-6 rounded-2xl bg-net-airtel p-4 opacity-85 shadow-xl sm:block"
+            class="absolute bottom-0 left-0 w-40 -rotate-6 rounded-2xl bg-net-airtel p-3.5 shadow-xl ring-1 ring-white/10 sm:w-52 sm:p-4"
           >
             <span
-              class="inline-flex items-center rounded-full border-2 border-white/80 px-2.5 py-0.5 font-display text-xs font-bold text-white"
+              class="inline-flex items-center rounded-full border-2 border-white/80 px-2.5 py-0.5 font-display text-[11px] font-bold text-white sm:text-xs"
             >
               AirtelTigo
             </span>
-            <p class="mt-3 font-display text-2xl font-bold text-white">10GB</p>
-            <p class="num mt-1 text-sm text-white/75">GH₵ 36.00</p>
+            <p class="mt-2.5 font-display text-xl font-bold text-white sm:mt-3 sm:text-2xl">
+              10GB
+            </p>
+            <p class="num mt-0.5 text-xs text-white/75 sm:mt-1 sm:text-sm">GH₵ 36.00</p>
           </div>
 
           <div
-            class="absolute top-1/2 left-1/2 w-64 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-sun-400 p-5 text-ink-950 shadow-2xl shadow-sun-400/20 sm:w-72"
+            class="absolute top-1/2 left-1/2 w-56 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-sun-400 p-5 text-ink-950 shadow-2xl shadow-sun-400/20 sm:w-72"
           >
             <div class="flex items-center justify-between gap-3">
               <span
