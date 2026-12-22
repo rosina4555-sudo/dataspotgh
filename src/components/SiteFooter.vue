@@ -1,10 +1,12 @@
 <script setup>
 import { RouterLink } from 'vue-router'
+import BrandLogo from '@/components/BrandLogo.vue'
+import { ui } from '@/lib/ui'
 
 const shopLinks = [
   { label: 'Bundles', href: '/#bundles' },
   { label: 'How it works', href: '/#how' },
-  { label: 'Track order', href: '/#track' },
+  { label: 'Track order', track: true },
 ]
 
 const year = new Date().getFullYear()
@@ -15,25 +17,7 @@ const year = new Date().getFullYear()
     <div class="page-wrap grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
       <div>
         <RouterLink to="/" class="flex items-center gap-2.5" aria-label="DataSpot GH home">
-          <span class="grid size-9 place-items-center rounded-xl bg-sun-400 text-ink-950">
-            <svg
-              viewBox="0 0 24 24"
-              class="size-5"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M5 19v-3" />
-              <path d="M10 19V9" />
-              <path d="M15 19v-5" />
-              <path d="M20 19V5" />
-            </svg>
-          </span>
-          <span class="font-display text-lg font-bold tracking-tight text-mist-50">
-            DataSpot<span class="text-sun-400">GH</span>
-          </span>
+          <BrandLogo />
         </RouterLink>
         <p class="mt-4 max-w-xs text-sm leading-relaxed text-mist-400">
           Data bundles for MTN, AirtelTigo, Telecel, and MashUp. Guest checkout first, accounts
@@ -44,8 +28,17 @@ const year = new Date().getFullYear()
       <div>
         <h3 class="text-sm font-semibold text-mist-100">Shop</h3>
         <ul class="mt-4 space-y-2.5">
-          <li v-for="link in shopLinks" :key="link.href">
+          <li v-for="link in shopLinks" :key="link.label">
+            <button
+              v-if="link.track"
+              type="button"
+              class="text-sm text-mist-400 transition-colors duration-150 hover:text-sun-300"
+              @click="ui.trackOpen = true"
+            >
+              {{ link.label }}
+            </button>
             <a
+              v-else
               :href="link.href"
               class="text-sm text-mist-400 transition-colors duration-150 hover:text-sun-300"
             >

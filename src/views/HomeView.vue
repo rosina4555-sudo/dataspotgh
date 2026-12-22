@@ -1,6 +1,6 @@
 <script setup>
 import BundleShop from '@/components/BundleShop.vue'
-import TrackOrder from '@/components/TrackOrder.vue'
+import { ui } from '@/lib/ui'
 
 const steps = [
   {
@@ -141,9 +141,10 @@ const memberPerks = [
                 <path d="M6 13l6 6 6-6" />
               </svg>
             </a>
-            <a
-              href="#track"
+            <button
+              type="button"
               class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/60 px-6 py-3.5 text-base font-semibold text-mist-100 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-300"
+              @click="ui.trackOpen = true"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -159,7 +160,7 @@ const memberPerks = [
                 <path d="M20 20l-3.5-3.5" />
               </svg>
               Track order
-            </a>
+            </button>
           </div>
 
           <details class="group mt-5 rounded-2xl border border-ink-700 bg-ink-850/70 px-4 py-3.5 sm:px-5">
@@ -330,12 +331,6 @@ const memberPerks = [
             </details>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section id="track" class="scroll-mt-24 py-14 sm:py-20">
-      <div class="page-wrap">
-        <TrackOrder />
       </div>
     </section>
 

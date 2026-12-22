@@ -99,9 +99,7 @@ function trackOrder() {
   closeSuccess()
   if (!refCode) return
   ui.trackRef = refCode
-  nextTick(() => {
-    document.getElementById('track')?.scrollIntoView({ behavior: 'smooth' })
-  })
+  ui.trackOpen = true
 }
 
 function buyAnother() {

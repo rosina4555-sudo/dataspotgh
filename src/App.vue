@@ -2,6 +2,7 @@
 import { RouterView } from 'vue-router'
 import SiteFooter from '@/components/SiteFooter.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
+import TrackOrder from '@/components/TrackOrder.vue'
 </script>
 
 <template>
@@ -11,5 +12,6 @@ import SiteHeader from '@/components/SiteHeader.vue'
       <RouterView />
     </main>
     <SiteFooter />
+    <TrackOrder />
   </div>
 </template>

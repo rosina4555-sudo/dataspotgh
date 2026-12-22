@@ -80,6 +80,12 @@ export function findOrder(ref) {
   return readOrders().find((order) => order.ref === wanted) ?? null
 }
 
+export function findOrderByPhone(phone) {
+  const wanted = normalizePhone(phone)
+  if (wanted.length !== 10) return null
+  return readOrders().find((order) => normalizePhone(order.phone) === wanted) ?? null
+}
+
 export const ORDER_STATUS = {
   placed: {
     label: 'Awaiting payment',

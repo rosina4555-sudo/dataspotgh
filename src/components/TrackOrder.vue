@@ -1,20 +1,23 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatCedis } from '@/lib/format'
 import {
   ORDER_STATUS,
   findOrder,
+  findOrderByPhone,
   formatDate,
   formatPhone,
-  getOrders,
+  normalizePhone,
   normalizeRef,
 } from '@/lib/orders'
 import { ui } from '@/lib/ui'
 
+const mode = ref('phone')
 const query = ref('')
 const searched = ref(false)
 const result = ref(null)
-const recentOrders = ref([])
+const inputEl = ref(null)
+const closeEl = ref(null)
 
 const status = computed(() =>
   result.value ? (ORDER_STATUS[result.value.status] ?? ORDER_STATUS.placed) : null,
@@ -38,166 +41,349 @@ const steps = computed(() => {
   ]
 })
 
-function refreshRecent() {
-  recentOrders.value = getOrders().slice(0, 4)
+const placeholder = computed(() =>
+  mode.value === 'phone'
+    ? 'Enter phone number (e.g., 0241234567)'
+    : 'Enter reference (e.g., DS-4K7M2P)',
+)
+
+function reset() {
+  query.value = ''
+  result.value = null
+  searched.value = false
+}
+
+function setMode(next) {
+  if (mode.value === next) return
+  mode.value = next
+  reset()
+  nextTick(() => inputEl.value?.focus())
+}
+
+function close() {
+  ui.trackOpen = false
 }
 
 function runSearch() {
-  const refCode = normalizeRef(query.value)
-  query.value = refCode
-  result.value = findOrder(refCode)
+  if (mode.value === 'phone') {
+    query.value = normalizePhone(query.value)
+    result.value = findOrderByPhone(query.value)
+  } else {
+    query.value = normalizeRef(query.value)
+    result.value = findOrder(query.value)
+  }
   searched.value = true
-  refreshRecent()
 }
 
-function pickOrder(order) {
-  query.value = order.ref
-  runSearch()
+function trackAnother() {
+  reset()
+  nextTick(() => inputEl.value?.focus())
+}
+
+function onKeydown(event) {
+  if (event.key === 'Escape' && ui.trackOpen) close()
 }
 
 watch(
   () => ui.trackRef,
   (value) => {
     if (!value) return
-    query.value = value
+    mode.value = 'reference'
+    searched.value = false
+    result.value = null
+    query.value = normalizeRef(value)
     runSearch()
     ui.trackRef = ''
   },
   { immediate: true },
 )
 
-onMounted(refreshRecent)
+watch(
+  () => ui.trackOpen,
+  (isOpen) => {
+    document.body.style.overflow = isOpen ? 'hidden' : ''
+    if (!isOpen) {
+      reset()
+      return
+    }
+    nextTick(() => {
+      if (result.value) closeEl.value?.focus()
+      else inputEl.value?.focus()
+    })
+  },
+)
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+})
 </script>
 
 <template>
-  <div class="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-    <div>
-      <h2 class="font-display text-3xl font-bold tracking-tight text-mist-50 sm:text-4xl">
-        Track your data
-      </h2>
-      <p class="mt-2 max-w-md text-mist-300">
-        Enter the reference from your order to see where it is.
-      </p>
-
-      <form class="mt-6 flex flex-col gap-3 sm:flex-row" novalidate @submit.prevent="runSearch">
-        <label for="track-ref" class="sr-only">Order reference</label>
-        <input
-          id="track-ref"
-          v-model="query"
-          type="text"
-          name="reference"
-          placeholder="DS-XXXXXX"
-          autocomplete="off"
-          spellcheck="false"
-          class="field num sm:flex-1"
-        />
-        <button
-          type="submit"
-          class="rounded-xl bg-sun-400 px-6 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
-        >
-          Track
-        </button>
-      </form>
-
-      <div v-if="recentOrders.length" class="mt-5">
-        <p class="text-sm text-mist-400">Orders on this device</p>
-        <div class="mt-2 flex flex-wrap gap-2">
+  <Teleport to="body">
+    <div
+      v-if="ui.trackOpen"
+      class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/80 p-4 backdrop-blur-sm"
+      @click.self="close"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="track-title"
+        class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl"
+      >
+        <div class="flex items-center gap-3 border-b border-ink-700 px-5 py-4 sm:px-6">
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-sun-400/15 text-sun-400">
+            <svg
+              viewBox="0 0 24 24"
+              class="size-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+          </span>
+          <h2 id="track-title" class="flex-1 font-display text-lg font-bold text-mist-50">
+            Track Your Order
+          </h2>
           <button
-            v-for="order in recentOrders"
-            :key="order.ref"
+            ref="closeEl"
             type="button"
-            class="num rounded-lg border border-ink-600 bg-ink-900 px-3 py-1.5 text-sm font-medium text-mist-200 transition-colors duration-150 hover:border-sun-400 hover:text-sun-300"
-            @click="pickOrder(order)"
+            class="grid size-9 place-items-center rounded-lg bg-ink-850 text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+            aria-label="Close"
+            @click="close"
           >
-            {{ order.ref }}
+            <svg
+              viewBox="0 0 24 24"
+              class="size-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12" />
+              <path d="M18 6L6 18" />
+            </svg>
           </button>
         </div>
-      </div>
-    </div>
 
-    <div aria-live="polite">
-      <div v-if="result" class="rounded-2xl border border-ink-700 bg-ink-850 p-5 sm:p-6">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="text-sm text-mist-400">Order reference</p>
-            <p class="num font-display text-xl font-bold text-mist-50">{{ result.ref }}</p>
-          </div>
-          <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="status.pillClass">
-            {{ status.label }}
-          </span>
-        </div>
+        <div class="px-5 py-5 sm:px-6 sm:py-6">
+          <template v-if="result">
+            <div aria-live="polite">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-sm text-mist-400">Order reference</p>
+                  <p class="num font-display text-xl font-bold text-mist-50">{{ result.ref }}</p>
+                </div>
+                <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="status.pillClass">
+                  {{ status.label }}
+                </span>
+              </div>
 
-        <div class="mt-5 grid grid-cols-2 gap-4 border-y border-ink-700 py-4 text-sm">
-          <div>
-            <p class="text-mist-400">Bundle</p>
-            <p class="mt-1 font-medium text-mist-100">
-              {{ result.networkName }} {{ result.bundleSize }}
-            </p>
-          </div>
-          <div>
-            <p class="text-mist-400">Amount</p>
-            <p class="num mt-1 font-medium text-sun-400">{{ formatCedis(result.amount) }}</p>
-          </div>
-          <div>
-            <p class="text-mist-400">Phone</p>
-            <p class="num mt-1 font-medium text-mist-100">{{ formatPhone(result.phone) }}</p>
-          </div>
-          <div>
-            <p class="text-mist-400">Placed</p>
-            <p class="mt-1 font-medium text-mist-100">{{ formatDate(result.placedAt) }}</p>
-          </div>
-        </div>
+              <div class="mt-5 grid grid-cols-2 gap-4 border-y border-ink-700 py-4 text-sm">
+                <div>
+                  <p class="text-mist-400">Bundle</p>
+                  <p class="mt-1 font-medium text-mist-100">
+                    {{ result.networkName }} {{ result.bundleSize }}
+                  </p>
+                </div>
+                <div>
+                  <p class="text-mist-400">Amount</p>
+                  <p class="num mt-1 font-medium text-sun-400">{{ formatCedis(result.amount) }}</p>
+                </div>
+                <div>
+                  <p class="text-mist-400">Phone</p>
+                  <p class="num mt-1 font-medium text-mist-100">{{ formatPhone(result.phone) }}</p>
+                </div>
+                <div>
+                  <p class="text-mist-400">Placed</p>
+                  <p class="mt-1 font-medium text-mist-100">{{ formatDate(result.placedAt) }}</p>
+                </div>
+              </div>
 
-        <ol class="mt-5 space-y-4">
-          <li v-for="(step, index) in steps" :key="step.title" class="flex gap-3">
-            <span
-              class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold"
-              :class="
-                step.state === 'upcoming'
-                  ? 'border border-ink-600 text-mist-500'
-                  : 'bg-sun-400 text-ink-950'
-              "
-            >
-              <svg
-                v-if="step.state === 'done'"
-                viewBox="0 0 24 24"
-                class="size-3.5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-              <template v-else>{{ index + 1 }}</template>
-            </span>
-            <div>
-              <p
-                class="text-sm font-semibold"
-                :class="step.state === 'upcoming' ? 'text-mist-500' : 'text-mist-100'"
-              >
-                {{ step.title }}
-              </p>
-              <p class="mt-0.5 text-sm text-mist-400">{{ step.detail }}</p>
+              <ol class="mt-5 space-y-4">
+                <li v-for="(step, index) in steps" :key="step.title" class="flex gap-3">
+                  <span
+                    class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold"
+                    :class="
+                      step.state === 'upcoming'
+                        ? 'border border-ink-600 text-mist-500'
+                        : 'bg-sun-400 text-ink-950'
+                    "
+                  >
+                    <svg
+                      v-if="step.state === 'done'"
+                      viewBox="0 0 24 24"
+                      class="size-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                    <template v-else>{{ index + 1 }}</template>
+                  </span>
+                  <div>
+                    <p
+                      class="text-sm font-semibold"
+                      :class="step.state === 'upcoming' ? 'text-mist-500' : 'text-mist-100'"
+                    >
+                      {{ step.title }}
+                    </p>
+                    <p class="mt-0.5 text-sm text-mist-400">{{ step.detail }}</p>
+                  </div>
+                </li>
+              </ol>
             </div>
-          </li>
-        </ol>
-      </div>
 
-      <div v-else-if="searched" class="rounded-2xl border border-ink-700 bg-ink-850 p-6">
-        <p class="font-display text-lg font-bold text-mist-100">No order found</p>
-        <p class="mt-1.5 text-sm text-mist-400">
-          Check the reference and try again. References look like DS-4K7M2P.
-        </p>
-      </div>
+            <button
+              type="button"
+              class="mt-6 w-full rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+              @click="trackAnother"
+            >
+              Track another order
+            </button>
+          </template>
 
-      <div v-else class="rounded-2xl border border-dashed border-ink-700 bg-ink-900/50 p-6">
-        <p class="text-sm leading-relaxed text-mist-400">
-          No reference yet? Buy a bundle above, then come back with the reference from your order.
-        </p>
+          <template v-else>
+            <div class="flex rounded-xl border border-ink-700 bg-ink-950/60 p-1" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="mode === 'phone'"
+                class="flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors duration-150"
+                :class="
+                  mode === 'phone'
+                    ? 'bg-ink-700 text-sun-300'
+                    : 'text-mist-400 hover:text-mist-100'
+                "
+                @click="setMode('phone')"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"
+                  />
+                </svg>
+                Phone Number
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="mode === 'reference'"
+                class="flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors duration-150"
+                :class="
+                  mode === 'reference'
+                    ? 'bg-ink-700 text-sun-300'
+                    : 'text-mist-400 hover:text-mist-100'
+                "
+                @click="setMode('reference')"
+              >
+                <span class="font-display text-base font-bold" aria-hidden="true">#</span>
+                Reference
+              </button>
+            </div>
+
+            <form class="mt-4" novalidate @submit.prevent="runSearch">
+              <label for="track-query" class="sr-only">
+                {{ mode === 'phone' ? 'Phone number' : 'Order reference' }}
+              </label>
+              <div class="relative">
+                <span
+                  class="pointer-events-none absolute inset-y-0 left-3.5 grid place-items-center text-mist-400"
+                  aria-hidden="true"
+                >
+                  <svg
+                    v-if="mode === 'phone'"
+                    viewBox="0 0 24 24"
+                    class="size-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path
+                      d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"
+                    />
+                  </svg>
+                  <span v-else class="font-display text-base font-bold">#</span>
+                </span>
+                <input
+                  id="track-query"
+                  ref="inputEl"
+                  v-model="query"
+                  :type="mode === 'phone' ? 'tel' : 'text'"
+                  :inputmode="mode === 'phone' ? 'tel' : 'text'"
+                  name="query"
+                  :placeholder="placeholder"
+                  autocomplete="off"
+                  spellcheck="false"
+                  class="field num bg-ink-850 pl-11"
+                  @input="searched = false"
+                />
+              </div>
+
+              <button
+                type="submit"
+                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                </svg>
+                Track Order
+              </button>
+            </form>
+
+            <div v-if="searched" class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3" aria-live="polite">
+              <p class="text-sm font-semibold text-mist-100">No order found</p>
+              <p class="mt-1 text-sm leading-relaxed text-mist-400">
+                <template v-if="mode === 'phone'">
+                  We found no order for this number on this device. Check the number and try again.
+                </template>
+                <template v-else>
+                  Check the reference and try again. References look like DS-4K7M2P.
+                </template>
+              </p>
+            </div>
+
+            <p
+              v-else
+              class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3 text-sm leading-relaxed text-mist-400"
+            >
+              Enter your phone number or order reference to check your order status.
+            </p>
+          </template>
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
