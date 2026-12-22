@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, token } = {}) {
   let response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -19,6 +19,7 @@ async function request(path, { method = 'GET', body } = {}) {
       headers: {
         Accept: 'application/json',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     })
@@ -69,5 +70,25 @@ export const api = {
   },
   pay(ref) {
     return request(`/api/orders/${encodeURIComponent(ref)}/pay`, { method: 'POST' })
+  },
+
+  adminLogin(password) {
+    return request('/api/admin/login', { method: 'POST', body: { password } })
+  },
+  adminOverview(token) {
+    return request('/api/admin/overview', { token })
+  },
+  adminUpdateBundle(token, id, patch) {
+    return request(`/api/admin/bundles/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, token })
+  },
+  adminMapBundle(token, id, packageId) {
+    return request(`/api/admin/bundles/${encodeURIComponent(id)}/map`, {
+      method: 'POST',
+      body: { package_id: packageId },
+      token,
+    })
+  },
+  adminRetryOrder(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/retry`, { method: 'POST', token })
   },
 }

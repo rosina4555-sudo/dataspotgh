@@ -56,6 +56,12 @@ function openTrack() {
 
       <div class="hidden items-center gap-2 md:flex">
         <RouterLink
+          to="/admin"
+          class="rounded-xl px-3 py-2.5 text-sm font-medium text-mist-400 transition-colors duration-150 hover:text-mist-50"
+        >
+          Admin
+        </RouterLink>
+        <RouterLink
           to="/login"
           class="rounded-xl px-4 py-2.5 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
         >
@@ -131,6 +137,13 @@ function openTrack() {
             {{ link.label }}
           </a>
         </template>
+        <RouterLink
+          to="/admin"
+          class="rounded-xl px-3 py-3 text-left text-sm font-medium text-mist-400 hover:bg-ink-800 hover:text-mist-50"
+          @click="menuOpen = false"
+        >
+          Admin
+        </RouterLink>
         <div class="mt-3 grid grid-cols-2 gap-3">
           <RouterLink
             to="/login"
