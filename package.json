@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@paystack/inline-js": "^2.28.4",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"
   },

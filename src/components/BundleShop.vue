@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import PaystackPop from '@paystack/inline-js'
 import { bundlesByNetwork, networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
@@ -46,11 +47,13 @@ const pending = ref(null)
 const confirmCancelEl = ref(null)
 
 // Checkout state. null means the dialog is closed.
-// phase: 'prompt' (waiting for approval), 'delayed' (time is up), 'paid', 'failed'
+// phase: 'prompt' (Paystack popup is open), 'delayed' (time is up), 'paid', 'failed'
 const checkout = ref(null)
 const modalClose = ref(null)
 let pollTimer = null
 let pollStartedAt = 0
+let paystackPopup = null
+let paystackTransaction = null
 
 function networkName(id) {
   return networks.find((network) => network.id === id)?.name ?? id
@@ -157,9 +160,9 @@ function openCheckout(result) {
   stopPoll()
   const phase = isConfirmed(result.order)
     ? 'paid'
-    : isFailedPayment(result.payment)
-      ? 'failed'
-      : 'prompt'
+    : result.payment?.accessCode
+      ? 'prompt'
+      : 'failed'
   checkout.value = {
     order: result.order,
     payment: result.payment,
@@ -170,7 +173,100 @@ function openCheckout(result) {
     error: '',
   }
   nextTick(() => modalClose.value?.focus())
-  if (phase === 'prompt') startPoll()
+  if (phase === 'prompt') startPrompt()
+}
+
+// Open the Paystack popup with the access code from our server, then watch the order.
+function startPrompt() {
+  const current = checkout.value
+  if (!current || !current.payment?.accessCode) return
+  startPoll()
+  try {
+    paystackPopup = new PaystackPop()
+    paystackTransaction = paystackPopup.resumeTransaction(current.payment.accessCode, {
+      onSuccess(transaction) {
+        handlePopupSuccess(transaction)
+      },
+      onCancel() {
+        handlePopupCancel()
+      },
+      onError(error) {
+        handlePopupError(error)
+      },
+    })
+  } catch {
+    stopPoll()
+    current.phase = 'failed'
+    current.error = 'Could not open the payment window. Please try again.'
+  }
+}
+
+function closePopup() {
+  try {
+    if (paystackPopup && paystackTransaction) {
+      paystackPopup.cancelTransaction(paystackTransaction)
+    }
+  } catch {
+    // The popup may already be closed.
+  }
+  paystackPopup = null
+  paystackTransaction = null
+}
+
+async function handlePopupSuccess(transaction) {
+  const current = checkout.value
+  if (!current) return
+  paystackTransaction = null
+  stopPoll()
+  current.phase = 'prompt'
+  current.error = ''
+  current.notice = 'Payment received. Confirming your order…'
+
+  // Ask our server to check the payment on Paystack. Never trust the popup alone.
+  try {
+    const result = await api.verify(current.order.ref)
+    if (checkout.value !== current) return
+    applyResult(result)
+    if (current.phase === 'prompt') {
+      current.notice = 'Payment received. Waiting for Paystack to confirm…'
+      startPoll()
+    }
+  } catch {
+    if (checkout.value !== current) return
+    current.notice = ''
+    current.phase = 'delayed'
+    current.error = ''
+    current.notice =
+      'Payment received. We could not confirm it yet. Tap Verify transaction to check again.'
+  }
+}
+
+async function handlePopupCancel() {
+  const current = checkout.value
+  if (!current) return
+  paystackTransaction = null
+  stopPoll()
+  current.notice = ''
+  current.error = ''
+  try {
+    const result = await api.order(current.order.ref)
+    if (checkout.value !== current) return
+    applyResult(result)
+  } catch {
+    // If the check fails, the customer can still try again.
+  }
+  if (checkout.value !== current || current.phase === 'paid') return
+  current.phase = 'failed'
+  current.error = 'Payment was cancelled. No money was taken. You can try again below.'
+}
+
+function handlePopupError(error) {
+  const current = checkout.value
+  if (!current) return
+  paystackTransaction = null
+  stopPoll()
+  current.phase = 'failed'
+  current.error = error?.message || 'Could not open the payment window. Please try again.'
 }
 
 function applyResult(result) {
@@ -180,9 +276,11 @@ function applyResult(result) {
   current.payment = result.payment
   if (isConfirmed(result.order)) {
     stopPoll()
+    closePopup()
     current.phase = 'paid'
   } else if (isFailedPayment(result.payment)) {
     stopPoll()
+    closePopup()
     current.phase = 'failed'
   }
 }
@@ -276,10 +374,11 @@ async function retryPayment() {
     current.payment = result.payment
     current.phase = isConfirmed(result.order)
       ? 'paid'
-      : isFailedPayment(result.payment)
-        ? 'failed'
-        : 'prompt'
-    if (current.phase === 'prompt') startPoll()
+      : result.payment?.accessCode
+        ? 'prompt'
+        : 'failed'
+    if (checkout.value !== current) return
+    if (current.phase === 'prompt') startPrompt()
   } catch (error) {
     current.error = error.message
   } finally {
@@ -289,6 +388,7 @@ async function retryPayment() {
 
 function closeCheckout() {
   stopPoll()
+  closePopup()
   checkout.value = null
 }
 
@@ -726,7 +826,7 @@ onUnmounted(() => {
               <p>
                 {{
                   checkout.payment?.displayText ||
-                  'Approve the Mobile Money prompt on your phone to complete this order.'
+                  'Complete your payment in the Paystack window.'
                 }}
               </p>
               <p class="flex items-center gap-2 text-mist-400">
