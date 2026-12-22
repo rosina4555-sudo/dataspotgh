@@ -133,4 +133,10 @@ export const api = {
   adminRetryOrder(token, ref) {
     return request(`/api/admin/orders/${encodeURIComponent(ref)}/retry`, { method: 'POST', token })
   },
+  adminInitiateRefund(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund`, { method: 'POST', token })
+  },
+  adminVerifyRefund(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund/verify`, { method: 'POST', token })
+  },
 }

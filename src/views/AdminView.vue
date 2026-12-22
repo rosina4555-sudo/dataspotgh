@@ -17,8 +17,29 @@ const data = ref(null)
 const adminTabs = [
   { id: 'bundles', label: 'Bundles & pricing' },
   { id: 'orders', label: 'Orders' },
+  { id: 'refunds', label: 'Refunds' },
   { id: 'packages', label: 'Provider packages' },
 ]
+
+const refundActionLoading = ref('')
+
+const REFUND_STATUS = {
+  queued: { label: 'Queued', pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' },
+  processing: { label: 'Processing', pillClass: 'bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/40' },
+  success: { label: 'Refunded', pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' },
+  failed: { label: 'Failed', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' },
+  manual: { label: 'Needs attention', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' },
+}
+
+function refundStatusInfo(status) {
+  return REFUND_STATUS[status] ?? REFUND_STATUS.queued
+}
+
+function refundMethodClass(refund) {
+  return refund.method === 'wallet'
+    ? 'bg-ink-800 text-mist-200 ring-1 ring-ink-600'
+    : 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40'
+}
 
 const adminUser = computed(() => getSession()?.user ?? {})
 const adminInitials = computed(() => {
@@ -185,6 +206,47 @@ async function retryOrder(ref) {
     await load()
   } catch (error) {
     actionError.value = error.message
+  }
+}
+
+async function initiateRefund(refund) {
+  if (refundActionLoading.value) return
+  refundActionLoading.value = `${refund.order_ref}:initiate`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminInitiateRefund(getSession().token, refund.order_ref)
+    const state = result.refund?.status ?? 'processing'
+    actionSuccess.value = `${refund.order_ref}: refund transfer started (${state}). Paystack status: ${result.refund?.gateway_status ?? state}.`
+    await load()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    refundActionLoading.value = ''
+  }
+}
+
+async function verifyRefund(refund) {
+  if (refundActionLoading.value) return
+  refundActionLoading.value = `${refund.order_ref}:verify`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminVerifyRefund(getSession().token, refund.order_ref)
+    actionSuccess.value = `${refund.order_ref}: Paystack refund status is ${result.refund?.gateway_status ?? result.refund?.status ?? 'unknown'} (${result.refund?.status ?? 'unknown'}).`
+    await load()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    refundActionLoading.value = ''
   }
 }
 
@@ -404,9 +466,11 @@ onMounted(load)
         </div>
         <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
           <p class="text-xs font-semibold uppercase tracking-wider text-mist-400">Refunds</p>
-          <p class="mt-2 font-display text-2xl font-bold text-mist-50">{{ data.stats.pending_refunds + data.stats.manual_refunds }}</p>
+          <p class="mt-2 font-display text-2xl font-bold text-mist-50">
+            {{ (data.stats.pending_refunds || 0) + (data.stats.processing_refunds || 0) + (data.stats.failed_refunds || 0) }}
+          </p>
           <p class="mt-1 text-xs text-mist-400">
-            {{ data.stats.pending_refunds }} queued · {{ data.stats.manual_refunds }} need manual action
+            {{ data.stats.pending_refunds || 0 }} queued · {{ data.stats.processing_refunds || 0 }} processing · {{ data.stats.failed_refunds || 0 }} failed
           </p>
         </div>
       </div>
@@ -609,6 +673,121 @@ onMounted(load)
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-else-if="data && activeTab === 'refunds'" class="mt-8 space-y-4">
+        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
+          <h2 class="font-display text-lg font-bold text-mist-50">Order refunds</h2>
+          <p class="mt-1 text-sm text-mist-300">
+            Wallet refunds are credited automatically and cannot be sent manually. Direct MoMo refunds wait for an admin and are paid through Paystack Transfer API. Statuses are checked against Paystack.
+          </p>
+        </section>
+
+        <div v-if="!data.refunds || data.refunds.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-300">
+          No orders need a refund right now.
+        </div>
+
+        <ul v-else class="space-y-3">
+          <li
+            v-for="refund in data.refunds"
+            :key="refund.order_ref"
+            class="rounded-2xl border border-ink-700 bg-ink-900/60 p-4 sm:p-5"
+          >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="num font-display text-lg font-bold text-sun-400">{{ refund.order_ref }}</p>
+                  <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundStatusInfo(refund.status).pillClass">
+                    {{ refundStatusInfo(refund.status).label }}
+                  </span>
+                  <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundMethodClass(refund)">
+                    {{ refund.method === 'wallet' ? 'Wallet · automatic' : 'Direct MoMo' }}
+                  </span>
+                </div>
+                <p class="mt-1 text-sm text-mist-300">
+                  {{ refund.customer_name }} · {{ refund.phone }} · {{ refund.network.toUpperCase() }} {{ refund.bundle_size }}
+                </p>
+                <p class="mt-0.5 text-xs text-mist-500">
+                  Order {{ refund.order_status }} · refund state {{ refund.order_refund_state }}
+                </p>
+              </div>
+              <p class="num font-display text-lg font-bold text-mist-50">GHS {{ ghs(refund.amount_pesewas) }}</p>
+            </div>
+
+            <dl class="mt-4 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt class="text-mist-500 uppercase">Refund reference</dt>
+                <dd class="num mt-0.5 break-all text-mist-200">{{ refund.reference || '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-mist-500 uppercase">Paystack status</dt>
+                <dd class="mt-0.5 text-mist-200">{{ refund.gateway_status || '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-mist-500 uppercase">Transfer code</dt>
+                <dd class="num mt-0.5 break-all text-mist-200">{{ refund.transfer_code || '—' }}</dd>
+              </div>
+              <div>
+                <dt class="text-mist-500 uppercase">Attempts</dt>
+                <dd class="num mt-0.5 text-mist-200">{{ refund.attempts }}</dd>
+              </div>
+            </dl>
+
+            <p v-if="refund.gateway_response" class="mt-3 rounded-lg border border-ink-700 bg-ink-950/40 px-3 py-2 text-xs text-mist-300">
+              Paystack: {{ refund.gateway_response }}
+            </p>
+            <p v-if="refund.failure_reason" class="mt-2 rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200">
+              {{ refund.failure_reason }}
+            </p>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <template v-if="refund.method === 'wallet'">
+                <button
+                  type="button"
+                  disabled
+                  class="cursor-not-allowed rounded-lg border border-ink-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
+                  title="Wallet refunds are processed automatically"
+                >
+                  Automatic wallet refund
+                </button>
+                <span class="text-xs text-mist-400">Wallet refunds are credited automatically and cannot be sent manually.</span>
+              </template>
+
+              <template v-else>
+                <button
+                  v-if="refund.can_initiate"
+                  type="button"
+                  class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                  :disabled="Boolean(refundActionLoading)"
+                  @click="initiateRefund(refund)"
+                >
+                  {{
+                    refundActionLoading === `${refund.order_ref}:initiate`
+                      ? 'Starting transfer…'
+                      : refund.status === 'failed' || refund.status === 'manual'
+                        ? 'Retry refund transfer'
+                        : 'Initiate refund'
+                  }}
+                </button>
+                <button
+                  v-if="refund.reference"
+                  type="button"
+                  class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
+                  :disabled="Boolean(refundActionLoading)"
+                  @click="verifyRefund(refund)"
+                >
+                  {{ refundActionLoading === `${refund.order_ref}:verify` ? 'Checking Paystack…' : 'Check Paystack status' }}
+                </button>
+                <span v-if="refund.status === 'queued'" class="text-xs text-mist-400">
+                  Waiting for an admin to start the transfer.
+                </span>
+                <span v-else-if="refund.status === 'processing'" class="text-xs text-mist-400">
+                  Transfer submitted; status is refreshed from Paystack.
+                </span>
+              </template>
+            </div>
+          </li>
+        </ul>
       </div>
 
       <div v-else-if="data" class="mt-6 overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
