@@ -2,8 +2,14 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { bundlesByNetwork, networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
-import { createOrder, formatPhone, isValidPhone } from '@/lib/orders'
+import { api } from '@/lib/api'
+import { createOrder, formatPhone, isValidPhone, statusInfo } from '@/lib/orders'
 import { ui } from '@/lib/ui'
+
+const POLL_INTERVAL_MS = 3000
+const POLL_LIMIT_MS = 60000
+const CONFIRMED_STATUSES = ['paid', 'processing', 'delivered']
+const FAILED_PAYMENT_STATUSES = ['failed', 'abandoned', 'mismatch']
 
 const activeNetworkId = ref(networks[0].id)
 const activeNetwork = computed(
@@ -32,9 +38,27 @@ const selectedRow = computed(() => {
 
 const form = reactive({ name: '', phone: '' })
 const errors = reactive({ name: '', phone: '' })
+const submitError = ref('')
 const submitting = ref(false)
-const successOrder = ref(null)
-const successClose = ref(null)
+
+// Checkout state. null means the dialog is closed.
+// phase: 'prompt' (waiting for approval), 'delayed' (time is up), 'paid', 'failed'
+const checkout = ref(null)
+const modalClose = ref(null)
+let pollTimer = null
+let pollStartedAt = 0
+
+function networkName(id) {
+  return networks.find((network) => network.id === id)?.name ?? id
+}
+
+function isConfirmed(order) {
+  return CONFIRMED_STATUSES.includes(order?.status)
+}
+
+function isFailedPayment(payment) {
+  return FAILED_PAYMENT_STATUSES.includes(payment?.status)
+}
 
 function resetSelection() {
   selectedId.value = null
@@ -58,6 +82,7 @@ function toggleBundle(bundle) {
   form.phone = ''
   errors.name = ''
   errors.phone = ''
+  submitError.value = ''
   nextTick(() => {
     document.getElementById('buy-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     document.getElementById('buy-name')?.focus({ preventScroll: true })
@@ -73,44 +98,191 @@ function validate() {
 }
 
 async function submitOrder() {
-  if (!selectedBundle.value || submitting.value) return
+  if (!selectedBundle.value || submitting.value || checkout.value) return
   if (!validate()) return
   submitting.value = true
-  await new Promise((resolve) => window.setTimeout(resolve, 400))
-  successOrder.value = createOrder({
-    name: form.name,
-    phone: form.phone,
-    network: activeNetwork.value,
-    bundle: selectedBundle.value,
-  })
-  submitting.value = false
-  form.name = ''
-  form.phone = ''
-  resetSelection()
-  nextTick(() => successClose.value?.focus())
+  submitError.value = ''
+  try {
+    const result = await createOrder({
+      name: form.name,
+      phone: form.phone,
+      network: activeNetwork.value.id,
+      bundle: selectedBundle.value,
+    })
+    form.name = ''
+    form.phone = ''
+    resetSelection()
+    openCheckout(result)
+  } catch (error) {
+    submitError.value = error.message
+  } finally {
+    submitting.value = false
+  }
 }
 
-function closeSuccess() {
-  successOrder.value = null
+function stopPoll() {
+  if (pollTimer) {
+    window.clearTimeout(pollTimer)
+    pollTimer = null
+  }
+}
+
+function openCheckout(result) {
+  stopPoll()
+  const phase = isConfirmed(result.order)
+    ? 'paid'
+    : isFailedPayment(result.payment)
+      ? 'failed'
+      : 'prompt'
+  checkout.value = {
+    order: result.order,
+    payment: result.payment,
+    phase,
+    secondsLeft: Math.ceil(POLL_LIMIT_MS / 1000),
+    busy: '',
+    notice: '',
+    error: '',
+  }
+  nextTick(() => modalClose.value?.focus())
+  if (phase === 'prompt') startPoll()
+}
+
+function applyResult(result) {
+  const current = checkout.value
+  if (!current) return
+  current.order = result.order
+  current.payment = result.payment
+  if (isConfirmed(result.order)) {
+    stopPoll()
+    current.phase = 'paid'
+  } else if (isFailedPayment(result.payment)) {
+    stopPoll()
+    current.phase = 'failed'
+  }
+}
+
+function startPoll() {
+  const current = checkout.value
+  if (!current) return
+  stopPoll()
+  pollStartedAt = Date.now()
+  current.secondsLeft = Math.ceil(POLL_LIMIT_MS / 1000)
+
+  const tick = async () => {
+    pollTimer = null
+    const active = checkout.value
+    if (!active || active.phase !== 'prompt' || active !== current) return
+
+    const elapsed = Date.now() - pollStartedAt
+    active.secondsLeft = Math.max(0, Math.ceil((POLL_LIMIT_MS - elapsed) / 1000))
+    if (elapsed >= POLL_LIMIT_MS) {
+      active.phase = 'delayed'
+      return
+    }
+
+    try {
+      const result = await api.order(active.order.ref)
+      applyResult(result)
+      if (!checkout.value || checkout.value.phase !== 'prompt') return
+    } catch {
+      // Network glitch. Keep polling until the time runs out.
+    }
+
+    if (Date.now() - pollStartedAt >= POLL_LIMIT_MS) {
+      if (checkout.value?.phase === 'prompt') checkout.value.phase = 'delayed'
+      return
+    }
+    pollTimer = window.setTimeout(tick, POLL_INTERVAL_MS)
+  }
+
+  pollTimer = window.setTimeout(tick, POLL_INTERVAL_MS)
+}
+
+async function refreshStatus() {
+  const current = checkout.value
+  if (!current || current.busy) return
+  current.busy = 'refresh'
+  current.error = ''
+  current.notice = ''
+  try {
+    const result = await api.order(current.order.ref)
+    applyResult(result)
+    if (current.phase === 'delayed') {
+      current.notice =
+        'Payment is not confirmed yet. If you approved the prompt, wait a moment and try again.'
+    }
+  } catch (error) {
+    current.error = error.message
+  } finally {
+    if (checkout.value === current) current.busy = ''
+  }
+}
+
+async function verifyTransaction() {
+  const current = checkout.value
+  if (!current || current.busy) return
+  current.busy = 'verify'
+  current.error = ''
+  current.notice = ''
+  try {
+    const result = await api.verify(current.order.ref)
+    applyResult(result)
+    if (current.phase === 'delayed') {
+      current.notice =
+        'Paystack has not confirmed this payment yet. Check your phone for the prompt and try again.'
+    }
+  } catch (error) {
+    current.error = error.message
+  } finally {
+    if (checkout.value === current) current.busy = ''
+  }
+}
+
+async function retryPayment() {
+  const current = checkout.value
+  if (!current || current.busy) return
+  current.busy = 'retry'
+  current.error = ''
+  current.notice = ''
+  try {
+    const result = await api.pay(current.order.ref)
+    current.order = result.order
+    current.payment = result.payment
+    current.phase = isConfirmed(result.order)
+      ? 'paid'
+      : isFailedPayment(result.payment)
+        ? 'failed'
+        : 'prompt'
+    if (current.phase === 'prompt') startPoll()
+  } catch (error) {
+    current.error = error.message
+  } finally {
+    if (checkout.value === current) current.busy = ''
+  }
+}
+
+function closeCheckout() {
+  stopPoll()
+  checkout.value = null
 }
 
 function trackOrder() {
-  const refCode = successOrder.value?.ref
-  closeSuccess()
+  const refCode = checkout.value?.order.ref
+  closeCheckout()
   if (!refCode) return
   ui.trackRef = refCode
   ui.trackOpen = true
 }
 
 function buyAnother() {
-  closeSuccess()
+  closeCheckout()
   nextTick(() => {
     document.getElementById('bundles')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
 }
 
 function onKeydown(event) {
-  if (event.key === 'Escape' && successOrder.value) closeSuccess()
+  if (event.key === 'Escape' && checkout.value) closeCheckout()
 }
 
 function updateColumns() {
@@ -123,6 +295,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
 })
 onUnmounted(() => {
+  stopPoll()
   window.removeEventListener('resize', updateColumns)
   window.removeEventListener('keydown', onKeydown)
 })
@@ -249,7 +422,7 @@ onUnmounted(() => {
               :class="{ 'field-error': errors.name }"
               :aria-invalid="Boolean(errors.name)"
               aria-describedby="buy-name-error"
-              @input="errors.name = ''"
+              @input="errors.name = ''; submitError = ''"
             />
             <p v-if="errors.name" id="buy-name-error" class="mt-1.5 text-sm text-red-300">
               {{ errors.name }}
@@ -271,7 +444,7 @@ onUnmounted(() => {
                 :class="{ 'field-error': errors.phone }"
                 :aria-invalid="Boolean(errors.phone)"
                 aria-describedby="buy-phone-error"
-                @input="errors.phone = ''"
+                @input="errors.phone = ''; submitError = ''"
               />
               <p v-if="errors.phone" id="buy-phone-error" class="mt-1.5 text-sm text-red-300">
                 {{ errors.phone }}
@@ -298,6 +471,10 @@ onUnmounted(() => {
             </button>
           </div>
 
+          <p v-if="submitError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
+            {{ submitError }}
+          </p>
+
           <p class="text-center text-xs text-mist-400">
             Data will be sent to this number. No account needed.
           </p>
@@ -312,19 +489,27 @@ onUnmounted(() => {
 
     <Teleport to="body">
       <div
-        v-if="successOrder"
+        v-if="checkout"
         class="fixed inset-0 z-50 grid place-items-center bg-ink-950/80 p-4 backdrop-blur-sm"
-        @click.self="closeSuccess"
+        @click.self="closeCheckout"
       >
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="order-success-title"
+          aria-labelledby="checkout-title"
           class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-6 sm:p-7"
         >
           <div class="flex items-start justify-between gap-4">
-            <span class="grid size-11 place-items-center rounded-xl bg-mint-400/15 text-mint-400">
+            <span
+              class="grid size-11 place-items-center rounded-xl"
+              :class="{
+                'bg-sun-400/15 text-sun-400': checkout.phase === 'prompt' || checkout.phase === 'delayed',
+                'bg-mint-400/15 text-mint-400': checkout.phase === 'paid',
+                'bg-red-400/15 text-red-300': checkout.phase === 'failed',
+              }"
+            >
               <svg
+                v-if="checkout.phase === 'paid'"
                 viewBox="0 0 24 24"
                 class="size-5"
                 fill="none"
@@ -336,13 +521,39 @@ onUnmounted(() => {
               >
                 <path d="M5 12.5l4.5 4.5L19 7.5" />
               </svg>
+              <svg
+                v-else-if="checkout.phase === 'prompt' || checkout.phase === 'delayed'"
+                class="size-5"
+                :class="{ 'animate-spin': checkout.phase === 'prompt' }"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3a9 9 0 1 0 9 9" />
+              </svg>
+              <svg
+                v-else
+                viewBox="0 0 24 24"
+                class="size-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12" />
+                <path d="M18 6L6 18" />
+              </svg>
             </span>
             <button
-              ref="successClose"
+              ref="modalClose"
               type="button"
               class="grid size-9 place-items-center rounded-lg text-mist-400 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
               aria-label="Close"
-              @click="closeSuccess"
+              @click="closeCheckout"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -359,63 +570,154 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <h2 id="order-success-title" class="mt-4 font-display text-2xl font-bold text-mist-50">
-            Order created
+          <h2 id="checkout-title" class="mt-4 font-display text-2xl font-bold text-mist-50">
+            <template v-if="checkout.phase === 'prompt'">Approve the payment</template>
+            <template v-else-if="checkout.phase === 'paid'">Payment confirmed</template>
+            <template v-else-if="checkout.phase === 'delayed'">Still waiting for payment</template>
+            <template v-else>Payment not completed</template>
           </h2>
-          <p class="mt-1.5 text-sm text-mist-300">Keep this reference to track your order.</p>
+
+          <div aria-live="polite" class="mt-1.5 space-y-2 text-sm text-mist-300">
+            <template v-if="checkout.phase === 'prompt'">
+              <p>
+                {{
+                  checkout.payment?.displayText ||
+                  'Approve the Mobile Money prompt on your phone to complete this order.'
+                }}
+              </p>
+              <p class="flex items-center gap-2 text-mist-400">
+                <span class="size-2 animate-pulse rounded-full bg-sun-400" aria-hidden="true"></span>
+                Waiting for confirmation… {{ checkout.secondsLeft }}s
+              </p>
+            </template>
+            <template v-else-if="checkout.phase === 'paid'">
+              <p v-if="checkout.order.status === 'delivered'">
+                Your bundle has been delivered to {{ formatPhone(checkout.order.phone) }}.
+              </p>
+              <p v-else>
+                Your data bundle is on its way to {{ formatPhone(checkout.order.phone) }}.
+              </p>
+            </template>
+            <template v-else-if="checkout.phase === 'delayed'">
+              <p>
+                We did not get a confirmation in time. If you approved the prompt on your phone,
+                check again below.
+              </p>
+              <p class="text-xs text-mist-400">
+                Refresh checks the order again. Verify transaction asks Paystack directly.
+              </p>
+            </template>
+            <template v-else>
+              <p>
+                The payment did not go through. Send a new prompt and try again.
+              </p>
+            </template>
+          </div>
+
           <p
-            class="num mt-3 inline-flex rounded-lg border border-ink-600 bg-ink-950 px-3 py-1.5 font-display text-lg font-bold tracking-wide text-sun-400"
+            v-if="checkout.notice"
+            class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-3.5 py-3 text-sm text-mist-300"
+            role="status"
           >
-            {{ successOrder.ref }}
+            {{ checkout.notice }}
           </p>
+          <p
+            v-if="checkout.error"
+            class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200"
+            role="alert"
+          >
+            {{ checkout.error }}
+          </p>
+
+          <p class="mt-4 text-sm text-mist-400">Order reference</p>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <span
+              class="num inline-flex rounded-lg border border-ink-600 bg-ink-950 px-3 py-1.5 font-display text-lg font-bold tracking-wide text-sun-400"
+            >
+              {{ checkout.order.ref }}
+            </span>
+            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="statusInfo(checkout.order.status).pillClass">
+              {{ statusInfo(checkout.order.status).label }}
+            </span>
+          </div>
 
           <dl class="mt-5 space-y-2.5 border-t border-ink-700 pt-4 text-sm">
             <div class="flex justify-between gap-4">
               <dt class="text-mist-400">Bundle</dt>
               <dd class="text-right font-medium text-mist-100">
-                {{ successOrder.networkName }} {{ successOrder.bundleSize }}
+                {{ networkName(checkout.order.network) }} {{ checkout.order.bundleSize }}
               </dd>
             </div>
             <div class="flex justify-between gap-4">
               <dt class="text-mist-400">Phone</dt>
               <dd class="num text-right font-medium text-mist-100">
-                {{ formatPhone(successOrder.phone) }}
+                {{ formatPhone(checkout.order.phone) }}
               </dd>
             </div>
             <div class="flex justify-between gap-4">
               <dt class="text-mist-400">Name</dt>
-              <dd class="text-right font-medium text-mist-100">{{ successOrder.name }}</dd>
+              <dd class="text-right font-medium text-mist-100">{{ checkout.order.name }}</dd>
             </div>
             <div class="flex justify-between gap-4 border-t border-ink-700 pt-3 text-base">
               <dt class="font-medium text-mist-200">Total</dt>
               <dd class="num text-right font-display font-bold text-sun-400">
-                {{ formatCedis(successOrder.amount) }}
+                {{ formatCedis(checkout.order.amount) }}
               </dd>
             </div>
           </dl>
 
-          <p
-            class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-3.5 py-3 text-xs leading-relaxed text-mist-400"
-          >
-            Preview mode: this order is saved on this device only. Payment and delivery connect
-            when the backend is ready.
-          </p>
-
           <div class="mt-5 flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300"
-              @click="trackOrder"
-            >
-              Track this order
-            </button>
-            <button
-              type="button"
-              class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
-              @click="buyAnother"
-            >
-              Buy another bundle
-            </button>
+            <template v-if="checkout.phase === 'delayed'">
+              <button
+                type="button"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
+                :disabled="Boolean(checkout.busy)"
+                @click="verifyTransaction"
+              >
+                {{ checkout.busy === 'verify' ? 'Verifying…' : 'Verify transaction' }}
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 disabled:opacity-60"
+                :disabled="Boolean(checkout.busy)"
+                @click="refreshStatus"
+              >
+                {{ checkout.busy === 'refresh' ? 'Refreshing…' : 'Refresh' }}
+              </button>
+            </template>
+            <template v-else-if="checkout.phase === 'failed'">
+              <button
+                type="button"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
+                :disabled="Boolean(checkout.busy)"
+                @click="retryPayment"
+              >
+                {{ checkout.busy === 'retry' ? 'Sending prompt…' : 'Try again' }}
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+                @click="trackOrder"
+              >
+                Track this order
+              </button>
+            </template>
+            <template v-else>
+              <button
+                type="button"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300"
+                @click="trackOrder"
+              >
+                Track this order
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+                @click="buyAnother"
+              >
+                Buy another bundle
+              </button>
+            </template>
           </div>
         </div>
       </div>

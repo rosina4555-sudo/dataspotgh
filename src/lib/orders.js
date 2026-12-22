@@ -1,27 +1,4 @@
-const STORAGE_KEY = 'dataspotgh.orders'
-const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
-function readOrders() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-function writeOrders(orders) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(orders.slice(0, 20)))
-  } catch {
-    // Storage can be full or blocked. The order still renders in this session.
-  }
-}
-
-export function getOrders() {
-  return readOrders()
-}
+import { api } from '@/lib/api'
 
 export function normalizePhone(value) {
   let digits = String(value ?? '').replace(/\D/g, '')
@@ -39,34 +16,6 @@ export function formatPhone(value) {
   return `${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}`
 }
 
-function makeRef() {
-  let tail = ''
-  for (let i = 0; i < 6; i += 1) {
-    tail += REF_ALPHABET[Math.floor(Math.random() * REF_ALPHABET.length)]
-  }
-  return `DS-${tail}`
-}
-
-export function createOrder({ name, phone, network, bundle }) {
-  const order = {
-    ref: makeRef(),
-    name: String(name).trim(),
-    phone: normalizePhone(phone),
-    networkId: network.id,
-    networkName: network.name,
-    bundleId: bundle.id,
-    bundleSize: bundle.size,
-    validity: bundle.validity,
-    amount: bundle.price,
-    status: 'placed',
-    placedAt: new Date().toISOString(),
-  }
-  const orders = readOrders()
-  orders.unshift(order)
-  writeOrders(orders)
-  return order
-}
-
 export function normalizeRef(value) {
   return String(value ?? '')
     .trim()
@@ -74,30 +23,53 @@ export function normalizeRef(value) {
     .replace(/\s+/g, '')
 }
 
-export function findOrder(ref) {
-  const wanted = normalizeRef(ref)
-  if (!wanted) return null
-  return readOrders().find((order) => order.ref === wanted) ?? null
+// Create the order on the server and start the Mobile Money prompt.
+export function createOrder({ name, phone, network, bundle }) {
+  return api.createOrder({
+    name: String(name).trim(),
+    phone: normalizePhone(phone),
+    network,
+    bundleId: bundle.id,
+  })
 }
 
-export function findOrderByPhone(phone) {
-  const wanted = normalizePhone(phone)
-  if (wanted.length !== 10) return null
-  return readOrders().find((order) => normalizePhone(order.phone) === wanted) ?? null
+export function trackOrder({ ref, phone }) {
+  return api.track({ ref, phone })
 }
 
 export const ORDER_STATUS = {
-  placed: {
+  pending: {
     label: 'Awaiting payment',
+    pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40',
+  },
+  paid: {
+    label: 'Paid',
+    pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40',
+  },
+  processing: {
+    label: 'Processing',
     pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40',
   },
   delivered: {
     label: 'Delivered',
     pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40',
   },
+  failed: {
+    label: 'Payment failed',
+    pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40',
+  },
+  cancelled: {
+    label: 'Cancelled',
+    pillClass: 'bg-ink-700 text-mist-300 ring-1 ring-ink-600',
+  },
+}
+
+export function statusInfo(status) {
+  return ORDER_STATUS[status] ?? ORDER_STATUS.pending
 }
 
 export function formatDate(iso) {
+  if (!iso) return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleString('en-GB', {

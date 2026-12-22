@@ -1,14 +1,15 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
 import {
-  ORDER_STATUS,
-  findOrder,
-  findOrderByPhone,
   formatDate,
   formatPhone,
+  isValidPhone,
   normalizePhone,
   normalizeRef,
+  statusInfo,
+  trackOrder,
 } from '@/lib/orders'
 import { ui } from '@/lib/ui'
 
@@ -16,26 +17,35 @@ const mode = ref('phone')
 const query = ref('')
 const searched = ref(false)
 const result = ref(null)
+const loading = ref(false)
+const errorMessage = ref('')
 const inputEl = ref(null)
 const closeEl = ref(null)
 
 const status = computed(() =>
-  result.value ? (ORDER_STATUS[result.value.status] ?? ORDER_STATUS.placed) : null,
+  result.value ? statusInfo(result.value.status) : statusInfo('pending'),
 )
 
 const steps = computed(() => {
   if (!result.value) return []
-  const delivered = result.value.status === 'delivered'
+  const order = result.value
+  const paid =
+    Boolean(order.paidAt) || ['paid', 'processing', 'delivered'].includes(order.status)
+  const delivered = order.status === 'delivered'
+  const failed = ['failed', 'cancelled'].includes(order.status)
+  const paidDetail = paid
+    ? 'Mobile Money approved'
+    : failed
+      ? 'Payment did not go through'
+      : 'Waiting for Mobile Money approval'
   return [
-    { title: 'Order placed', detail: formatDate(result.value.placedAt), state: 'done' },
-    {
-      title: 'Payment confirmed',
-      detail: delivered ? 'Mobile Money approved' : 'Waiting for Mobile Money approval',
-      state: delivered ? 'done' : 'current',
-    },
+    { title: 'Order placed', detail: formatDate(order.createdAt), state: 'done' },
+    { title: 'Payment confirmed', detail: paidDetail, state: paid ? 'done' : 'current' },
     {
       title: 'Data delivered',
-      detail: `On its way to ${formatPhone(result.value.phone)}`,
+      detail: delivered
+        ? `Delivered to ${formatPhone(order.phone)}`
+        : `On its way to ${formatPhone(order.phone)}`,
       state: delivered ? 'done' : 'upcoming',
     },
   ]
@@ -47,10 +57,16 @@ const placeholder = computed(() =>
     : 'Enter reference (e.g., DS-4K7M2P)',
 )
 
+function networkName(id) {
+  return networks.find((network) => network.id === id)?.name ?? id
+}
+
 function reset() {
   query.value = ''
   result.value = null
   searched.value = false
+  errorMessage.value = ''
+  loading.value = false
 }
 
 function setMode(next) {
@@ -64,15 +80,42 @@ function close() {
   ui.trackOpen = false
 }
 
-function runSearch() {
+async function runSearch() {
+  if (loading.value) return
+  errorMessage.value = ''
+  let params
   if (mode.value === 'phone') {
     query.value = normalizePhone(query.value)
-    result.value = findOrderByPhone(query.value)
+    if (!isValidPhone(query.value)) {
+      result.value = null
+      searched.value = true
+      errorMessage.value = 'Enter a valid 10-digit number, for example 024 000 0000.'
+      return
+    }
+    params = { phone: query.value }
   } else {
     query.value = normalizeRef(query.value)
-    result.value = findOrder(query.value)
+    if (!query.value) {
+      result.value = null
+      searched.value = true
+      errorMessage.value = 'Enter your order reference.'
+      return
+    }
+    params = { ref: query.value }
   }
-  searched.value = true
+
+  loading.value = true
+  searched.value = false
+  result.value = null
+  try {
+    const data = await trackOrder(params)
+    result.value = data.order
+  } catch (error) {
+    errorMessage.value = error.message
+  } finally {
+    loading.value = false
+    searched.value = true
+  }
 }
 
 function trackAnother() {
@@ -91,6 +134,7 @@ watch(
     mode.value = 'reference'
     searched.value = false
     result.value = null
+    errorMessage.value = ''
     query.value = normalizeRef(value)
     runSearch()
     ui.trackRef = ''
@@ -191,7 +235,7 @@ onBeforeUnmount(() => {
                 <div>
                   <p class="text-mist-400">Bundle</p>
                   <p class="mt-1 font-medium text-mist-100">
-                    {{ result.networkName }} {{ result.bundleSize }}
+                    {{ networkName(result.network) }} {{ result.bundleSize }}
                   </p>
                 </div>
                 <div>
@@ -204,7 +248,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div>
                   <p class="text-mist-400">Placed</p>
-                  <p class="mt-1 font-medium text-mist-100">{{ formatDate(result.placedAt) }}</p>
+                  <p class="mt-1 font-medium text-mist-100">{{ formatDate(result.createdAt) }}</p>
                 </div>
               </div>
 
@@ -338,15 +382,29 @@ onBeforeUnmount(() => {
                   autocomplete="off"
                   spellcheck="false"
                   class="field num bg-ink-850 pl-11"
-                  @input="searched = false"
+                  @input="searched = false; errorMessage = ''"
                 />
               </div>
 
               <button
                 type="submit"
-                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
+                class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500 disabled:opacity-60"
+                :disabled="loading"
               >
                 <svg
+                  v-if="loading"
+                  class="size-4 animate-spin"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3a9 9 0 1 0 9 9" />
+                </svg>
+                <svg
+                  v-else
                   viewBox="0 0 24 24"
                   class="size-4"
                   fill="none"
@@ -359,24 +417,17 @@ onBeforeUnmount(() => {
                   <circle cx="11" cy="11" r="7" />
                   <path d="M20 20l-3.5-3.5" />
                 </svg>
-                Track Order
+                {{ loading ? 'Checking…' : 'Track Order' }}
               </button>
             </form>
 
-            <div v-if="searched" class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3" aria-live="polite">
+            <div v-if="searched && errorMessage" class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3" aria-live="polite">
               <p class="text-sm font-semibold text-mist-100">No order found</p>
-              <p class="mt-1 text-sm leading-relaxed text-mist-400">
-                <template v-if="mode === 'phone'">
-                  We found no order for this number on this device. Check the number and try again.
-                </template>
-                <template v-else>
-                  Check the reference and try again. References look like DS-4K7M2P.
-                </template>
-              </p>
+              <p class="mt-1 text-sm leading-relaxed text-mist-400">{{ errorMessage }}</p>
             </div>
 
             <p
-              v-else
+              v-else-if="!loading"
               class="mt-4 rounded-xl border border-ink-700 bg-ink-850 px-4 py-3 text-sm leading-relaxed text-mist-400"
             >
               Enter your phone number or order reference to check your order status.
