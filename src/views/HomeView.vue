@@ -53,7 +53,7 @@ const memberPerks = [
 <template>
   <div>
     <section class="border-b border-ink-800/70">
-      <div class="page-wrap py-10 sm:py-14">
+      <div class="page-wrap pt-10 pb-6 sm:pt-14 sm:pb-8">
         <h1
           class="font-display text-3xl leading-tight font-bold tracking-tight text-mist-50 sm:text-4xl"
         >
@@ -170,7 +170,7 @@ const memberPerks = [
       </div>
     </section>
 
-    <section id="bundles" class="scroll-mt-24 py-14 sm:py-20">
+    <section id="bundles" class="scroll-mt-24 pt-6 pb-14 sm:pt-8 sm:pb-20">
       <div class="page-wrap space-y-8">
         <div>
           <h2 class="font-display text-3xl font-bold tracking-tight text-mist-50 sm:text-4xl">
