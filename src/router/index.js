@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-import { isAdmin } from '../lib/auth'
+import { getSession, isAdmin } from '../lib/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -23,10 +23,50 @@ const router = createRouter({
     {
       path: '/about',
       name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
       component: () => import('../views/AboutView.vue'),
+    },
+    {
+      path: '/dashboard',
+      component: () => import('../views/dashboard/DashboardLayout.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: '',
+          name: 'dashboard',
+          component: () => import('../views/dashboard/OverviewView.vue'),
+          meta: { requiresAuth: true, title: 'Overview' },
+        },
+        {
+          path: 'buy-data',
+          name: 'dashboard-buy',
+          component: () => import('../views/dashboard/BuyDataView.vue'),
+          meta: { requiresAuth: true, title: 'Buy data' },
+        },
+        {
+          path: 'orders',
+          name: 'dashboard-orders',
+          component: () => import('../views/dashboard/OrdersView.vue'),
+          meta: { requiresAuth: true, title: 'Orders' },
+        },
+        {
+          path: 'transactions',
+          name: 'dashboard-transactions',
+          component: () => import('../views/dashboard/TransactionsView.vue'),
+          meta: { requiresAuth: true, title: 'Transactions' },
+        },
+        {
+          path: 'wallet',
+          name: 'dashboard-wallet',
+          component: () => import('../views/dashboard/WalletView.vue'),
+          meta: { requiresAuth: true, title: 'Wallet' },
+        },
+        {
+          path: 'profile',
+          name: 'dashboard-profile',
+          component: () => import('../views/dashboard/ProfileView.vue'),
+          meta: { requiresAuth: true, title: 'Profile' },
+        },
+      ],
     },
     {
       path: '/admin',
@@ -37,6 +77,9 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  if (to.matched.some((record) => record.meta.requiresAuth) && !getSession()) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
   if (to.name === 'admin' && !isAdmin()) {
     return { name: 'login', query: { redirect: '/admin' } }
   }

@@ -81,6 +81,39 @@ export const api = {
   me(token) {
     return request('/api/auth/me', { token })
   },
+
+  accountOverview(token) {
+    return request('/api/account/overview', { token })
+  },
+  accountUpdateProfile(token, payload) {
+    return request('/api/account/profile', { method: 'PATCH', body: payload, token })
+  },
+  accountChangePassword(token, payload) {
+    return request('/api/account/password', { method: 'PATCH', body: payload, token })
+  },
+  accountOrders(token, status = '') {
+    const query = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : ''
+    return request(`/api/account/orders${query}`, { token })
+  },
+  accountCreateOrder(token, payload) {
+    return request('/api/account/orders', { method: 'POST', body: payload, token })
+  },
+  accountTransactions(token) {
+    return request('/api/account/transactions', { token })
+  },
+  accountWallet(token) {
+    return request('/api/account/wallet', { token })
+  },
+  accountStartTopup(token, payload) {
+    return request('/api/account/wallet/topups', { method: 'POST', body: payload, token })
+  },
+  accountTopup(token, ref) {
+    return request(`/api/account/wallet/topups/${encodeURIComponent(ref)}`, { token })
+  },
+  accountVerifyTopup(token, ref) {
+    return request(`/api/account/wallet/topups/${encodeURIComponent(ref)}/verify`, { method: 'POST', token })
+  },
+
   adminOverview(token) {
     return request('/api/admin/overview', { token })
   },

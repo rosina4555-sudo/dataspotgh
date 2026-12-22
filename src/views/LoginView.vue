@@ -1,9 +1,10 @@
 <script setup>
 import { reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { saveSession } from '@/lib/auth'
 
+const route = useRoute()
 const router = useRouter()
 const form = reactive({ email: '', password: '' })
 const errors = reactive({ email: '', password: '' })
@@ -33,10 +34,11 @@ async function submit() {
     saveSession(session)
     form.password = ''
     if (session.user?.role === 'admin') {
-      await router.push('/admin')
+      await router.push(typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin') ? route.query.redirect : '/admin')
       return
     }
-    done.value = true
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/dashboard') ? route.query.redirect : '/dashboard'
+    await router.push(redirect)
   } catch (error) {
     submitError.value = error.message
   } finally {

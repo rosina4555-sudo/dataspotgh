@@ -1,10 +1,11 @@
 <script setup>
 import { reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { isValidPhone } from '@/lib/orders'
 import { api } from '@/lib/api'
 import { saveSession } from '@/lib/auth'
 
+const router = useRouter()
 const form = reactive({ name: '', email: '', phone: '', password: '' })
 const errors = reactive({ name: '', email: '', phone: '', password: '' })
 const submitting = ref(false)
@@ -37,7 +38,7 @@ async function submit() {
     })
     saveSession(session)
     form.password = ''
-    done.value = true
+    await router.push('/dashboard')
   } catch (error) {
     submitError.value = error.message
   } finally {
