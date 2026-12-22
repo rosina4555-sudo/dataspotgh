@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
 const router = useRouter()
-const loading = ref(false)
+const loading = ref(true)
 const bulkLoading = ref('')
 const actionError = ref('')
 const actionSuccess = ref('')
@@ -65,6 +65,7 @@ function signOut() {
 async function load() {
   const session = getSession()
   if (!session || session.user?.role !== 'admin') {
+    loading.value = false
     await router.replace('/login')
     return
   }
@@ -177,6 +178,31 @@ onMounted(load)
 
 <template>
   <main class="page-wrap min-h-[70vh] py-10 md:py-14">
+    <div
+      v-if="!data && loading"
+      class="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="h-9 w-9 animate-spin rounded-full border-2 border-ink-600 border-t-sun-400" aria-hidden="true"></span>
+      <p class="text-sm font-medium text-mist-300">Loading operations console…</p>
+    </div>
+
+    <div
+      v-else-if="!data && actionError"
+      class="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center"
+      role="alert"
+    >
+      <p class="max-w-md text-sm text-red-300">{{ actionError }}</p>
+      <button
+        type="button"
+        class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+        @click="load"
+      >
+        Try again
+      </button>
+    </div>
+
     <div v-if="data" class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="font-display text-3xl font-bold text-mist-50">Operations console</h1>
@@ -204,8 +230,8 @@ onMounted(load)
       <p v-if="data?.provider_error" class="mt-4 text-sm text-red-300" role="alert">
         Provider error: {{ data.provider_error }}
       </p>
-      <p v-if="actionError" class="mt-4 text-sm text-red-300" role="alert">{{ actionError }}</p>
-      <p v-if="actionSuccess" class="mt-4 text-sm text-mint-400" role="status">{{ actionSuccess }}</p>
+      <p v-if="data && actionError" class="mt-4 text-sm text-red-300" role="alert">{{ actionError }}</p>
+      <p v-if="data && actionSuccess" class="mt-4 text-sm text-mint-400" role="status">{{ actionSuccess }}</p>
 
       <div v-if="data" class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
