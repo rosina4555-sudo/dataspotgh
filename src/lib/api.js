@@ -34,7 +34,16 @@ async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok) {
-    const message = data?.error?.message || 'Something went wrong. Please try again.'
+    let message = data?.error?.message
+    if (!message) {
+      if (response.status === 404) {
+        message = 'The server could not find the API. Check that the backend is running.'
+      } else if (response.status >= 500) {
+        message = 'The server is not reachable. Check that the backend is running.'
+      } else {
+        message = 'Something went wrong. Please try again.'
+      }
+    }
     throw new ApiError(message, response.status)
   }
 
