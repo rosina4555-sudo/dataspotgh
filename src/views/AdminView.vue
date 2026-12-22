@@ -1,13 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api } from '@/lib/api'
+import { clearSession, getSession } from '@/lib/auth'
 
-const TOKEN_KEY = 'dataspotgh_admin_token'
-
-const token = ref(sessionStorage.getItem(TOKEN_KEY) || '')
-const password = ref('')
+const router = useRouter()
 const loading = ref(false)
-const authError = ref('')
 const actionError = ref('')
 const actionSuccess = ref('')
 const activeTab = ref('bundles')
@@ -34,34 +32,22 @@ function packagesFor(bundle) {
   return (data.value?.packages ?? []).filter((p) => codes.includes(p.network_code))
 }
 
-async function login() {
-  authError.value = ''
-  loading.value = true
-  try {
-    const result = await api.adminLogin(password.value)
-    token.value = result.token
-    sessionStorage.setItem(TOKEN_KEY, result.token)
-    password.value = ''
-    await load()
-  } catch (error) {
-    authError.value = error.message
-  } finally {
-    loading.value = false
-  }
-}
-
 function signOut() {
-  sessionStorage.removeItem(TOKEN_KEY)
-  token.value = ''
+  clearSession()
   data.value = null
+  router.push('/login')
 }
 
 async function load() {
-  if (!token.value) return
+  const session = getSession()
+  if (!session || session.user?.role !== 'admin') {
+    await router.replace('/login')
+    return
+  }
   loading.value = true
   actionError.value = ''
   try {
-    data.value = await api.adminOverview(token.value)
+    data.value = await api.adminOverview(session.token)
     for (const bundle of data.value.bundles) {
       edits[bundle.id] = {
         price: (bundle.price_pesewas / 100).toFixed(2),
@@ -71,8 +57,8 @@ async function load() {
     }
   } catch (error) {
     if (error.status === 401) {
-      signOut()
-      authError.value = 'Your admin session expired. Sign in again.'
+      clearSession()
+      await router.replace('/login')
     } else {
       actionError.value = error.message
     }
@@ -91,7 +77,7 @@ async function saveBundle(bundle) {
     return
   }
   try {
-    await api.adminUpdateBundle(token.value, bundle.id, {
+    await api.adminUpdateBundle(getSession().token, bundle.id, {
       price_pesewas: pesewas,
       active: Boolean(edit.active),
     })
@@ -111,7 +97,7 @@ async function saveMapping(bundle) {
     return
   }
   try {
-    await api.adminMapBundle(token.value, bundle.id, packageId)
+    await api.adminMapBundle(getSession().token, bundle.id, packageId)
     actionSuccess.value = `${bundle.id} mapped to package ${packageId}.`
     await load()
   } catch (error) {
@@ -123,7 +109,7 @@ async function retryOrder(ref) {
   actionError.value = ''
   actionSuccess.value = ''
   try {
-    await api.adminRetryOrder(token.value, ref)
+    await api.adminRetryOrder(getSession().token, ref)
     actionSuccess.value = `${ref} queued for fulfilment.`
     await load()
   } catch (error) {
@@ -147,35 +133,7 @@ onMounted(load)
 
 <template>
   <main class="page-wrap min-h-[70vh] py-10 md:py-14">
-    <section v-if="!token" class="mx-auto max-w-md rounded-2xl border border-ink-700 bg-ink-900/70 p-7">
-      <h1 class="font-display text-2xl font-bold text-mist-50">Admin sign in</h1>
-      <p class="mt-2 text-sm text-mist-400">Manage provider pricing, sellability and fulfilment.</p>
-
-      <form class="mt-6 space-y-4" @submit.prevent="login">
-        <label class="block">
-          <span class="mb-1.5 block text-sm font-medium text-mist-200">Admin password</span>
-          <input
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            class="w-full rounded-xl border border-ink-600 bg-ink-950 px-4 py-3 text-sm text-mist-50 placeholder:text-mist-500 focus:border-sun-400"
-            placeholder="Enter admin password"
-          />
-        </label>
-        <p v-if="authError" class="text-sm text-red-300" role="alert">{{ authError }}</p>
-        <button
-          type="submit"
-          :disabled="loading"
-          class="w-full rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
-        >
-          {{ loading ? 'Signing in…' : 'Sign in' }}
-        </button>
-      </form>
-    </section>
-
-    <template v-else>
-      <div class="flex flex-wrap items-center justify-between gap-4">
+    <div v-if="data" class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 class="font-display text-3xl font-bold text-mist-50">Operations console</h1>
           <p class="mt-1 text-sm text-mist-400">
@@ -406,6 +364,5 @@ onMounted(load)
           </tbody>
         </table>
       </div>
-    </template>
   </main>
 </template>

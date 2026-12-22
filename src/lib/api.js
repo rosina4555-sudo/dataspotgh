@@ -72,8 +72,14 @@ export const api = {
     return request(`/api/orders/${encodeURIComponent(ref)}/pay`, { method: 'POST' })
   },
 
-  adminLogin(password) {
-    return request('/api/admin/login', { method: 'POST', body: { password } })
+  login(payload) {
+    return request('/api/auth/login', { method: 'POST', body: payload })
+  },
+  signup(payload) {
+    return request('/api/auth/signup', { method: 'POST', body: payload })
+  },
+  me(token) {
+    return request('/api/auth/me', { token })
   },
   adminOverview(token) {
     return request('/api/admin/overview', { token })
