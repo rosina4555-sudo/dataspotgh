@@ -6,10 +6,34 @@ import { clearSession, getSession } from '@/lib/auth'
 
 const router = useRouter()
 const loading = ref(false)
+const bulkLoading = ref('')
 const actionError = ref('')
 const actionSuccess = ref('')
 const activeTab = ref('bundles')
 const data = ref(null)
+
+const NETWORK_LABELS = {
+  mtn: 'MTN',
+  telecel: 'Telecel',
+  airtel: 'AirtelTigo',
+  mashup: 'Mashup',
+}
+
+const networks = computed(() => {
+  const grouped = new Map()
+  for (const bundle of data.value?.bundles ?? []) {
+    const entry = grouped.get(bundle.network) ?? {
+      code: bundle.network,
+      label: NETWORK_LABELS[bundle.network] ?? bundle.network.toUpperCase(),
+      total: 0,
+      visible: 0,
+    }
+    entry.total++
+    if (bundle.active) entry.visible++
+    grouped.set(bundle.network, entry)
+  }
+  return [...grouped.values()]
+})
 
 const edits = reactive({})
 const mapEdits = reactive({})
@@ -64,6 +88,26 @@ async function load() {
     }
   } finally {
     loading.value = false
+  }
+}
+
+async function setVisibility(active, network = '') {
+  const key = `${network || 'all'}-${active}`
+  bulkLoading.value = key
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminBulkVisibility(getSession().token, {
+      active,
+      ...(network ? { network } : {}),
+    })
+    const scope = network ? (NETWORK_LABELS[network] ?? network.toUpperCase()) : 'All networks'
+    actionSuccess.value = `${scope}: ${result.updated} bundle${result.updated === 1 ? '' : 's'} now ${active ? 'visible' : 'hidden'}.`
+    await load()
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    bulkLoading.value = ''
   }
 }
 
@@ -207,7 +251,73 @@ onMounted(load)
         </button>
       </div>
 
-      <div v-if="data && activeTab === 'bundles'" class="mt-6 overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
+      <div v-if="data && activeTab === 'bundles'" class="mt-6 space-y-6">
+        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-mist-50">Bulk visibility</h2>
+              <p class="mt-1 text-xs text-mist-400">
+                Show or hide all bundles at once, or switch one network at a time. Prices and provider mappings stay unchanged.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                :disabled="loading || bulkLoading !== ''"
+                class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                @click="setVisibility(true)"
+              >
+                {{ bulkLoading === 'all-true' ? 'Showing…' : 'Show all' }}
+              </button>
+              <button
+                type="button"
+                :disabled="loading || bulkLoading !== ''"
+                class="rounded-xl border border-ink-600 px-4 py-2 text-sm font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
+                @click="setVisibility(false)"
+              >
+                {{ bulkLoading === 'all-false' ? 'Hiding…' : 'Hide all' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              v-for="net in networks"
+              :key="net.code"
+              class="rounded-xl border border-ink-700 bg-ink-950/60 p-3"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-semibold text-mist-50">{{ net.label }}</p>
+                <span
+                  class="text-xs"
+                  :class="net.visible === net.total ? 'text-mint-400' : net.visible === 0 ? 'text-mist-500' : 'text-sun-300'"
+                >
+                  {{ net.visible }}/{{ net.total }} visible
+                </span>
+              </div>
+              <div class="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  :disabled="loading || bulkLoading !== ''"
+                  class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                  @click="setVisibility(true, net.code)"
+                >
+                  Show
+                </button>
+                <button
+                  type="button"
+                  :disabled="loading || bulkLoading !== ''"
+                  class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
+                  @click="setVisibility(false, net.code)"
+                >
+                  Hide
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
         <table class="w-full min-w-[900px] text-left text-sm">
           <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
             <tr>
@@ -285,6 +395,7 @@ onMounted(load)
             </tr>
           </tbody>
         </table>
+        </div>
       </div>
 
       <div v-else-if="data && activeTab === 'orders'" class="mt-6 overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">

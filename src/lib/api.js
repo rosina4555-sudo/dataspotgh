@@ -84,6 +84,9 @@ export const api = {
   adminOverview(token) {
     return request('/api/admin/overview', { token })
   },
+  adminBulkVisibility(token, patch) {
+    return request('/api/admin/bundles/visibility', { method: 'PATCH', body: patch, token })
+  },
   adminUpdateBundle(token, id, patch) {
     return request(`/api/admin/bundles/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, token })
   },
