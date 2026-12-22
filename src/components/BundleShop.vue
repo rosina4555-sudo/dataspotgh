@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { bundlesByNetwork, networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
-import { createOrder, formatPhone, isValidPhone, statusInfo } from '@/lib/orders'
+import { createOrder, formatPhone, isValidPhone, normalizePhone, statusInfo } from '@/lib/orders'
 import { ui } from '@/lib/ui'
 
 const POLL_INTERVAL_MS = 3000
@@ -40,6 +40,10 @@ const form = reactive({ name: '', phone: '' })
 const errors = reactive({ name: '', phone: '' })
 const submitError = ref('')
 const submitting = ref(false)
+
+// Snapshot of the order waiting for the customer to confirm before payment starts.
+const pending = ref(null)
+const confirmCancelEl = ref(null)
 
 // Checkout state. null means the dialog is closed.
 // phase: 'prompt' (waiting for approval), 'delayed' (time is up), 'paid', 'failed'
@@ -83,6 +87,7 @@ function toggleBundle(bundle) {
   errors.name = ''
   errors.phone = ''
   submitError.value = ''
+  pending.value = null
   nextTick(() => {
     document.getElementById('buy-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
     document.getElementById('buy-name')?.focus({ preventScroll: true })
@@ -97,18 +102,39 @@ function validate() {
   return !errors.name && !errors.phone
 }
 
-async function submitOrder() {
-  if (!selectedBundle.value || submitting.value || checkout.value) return
+function submitOrder() {
+  if (!selectedBundle.value || submitting.value || checkout.value || pending.value) return
   if (!validate()) return
+  submitError.value = ''
+  pending.value = {
+    name: form.name.trim(),
+    phone: normalizePhone(form.phone),
+    networkId: activeNetwork.value.id,
+    networkName: activeNetwork.value.name,
+    chipClass: activeNetwork.value.chipClass,
+    bundle: { ...selectedBundle.value },
+  }
+  nextTick(() => confirmCancelEl.value?.focus())
+}
+
+function cancelConfirm() {
+  if (submitting.value) return
+  pending.value = null
+  submitError.value = ''
+}
+
+async function confirmPay() {
+  if (!pending.value || submitting.value) return
   submitting.value = true
   submitError.value = ''
   try {
     const result = await createOrder({
-      name: form.name,
-      phone: form.phone,
-      network: activeNetwork.value.id,
-      bundle: selectedBundle.value,
+      name: pending.value.name,
+      phone: pending.value.phone,
+      network: pending.value.networkId,
+      bundle: pending.value.bundle,
     })
+    pending.value = null
     form.name = ''
     form.phone = ''
     resetSelection()
@@ -282,7 +308,9 @@ function buyAnother() {
 }
 
 function onKeydown(event) {
-  if (event.key === 'Escape' && checkout.value) closeCheckout()
+  if (event.key !== 'Escape') return
+  if (pending.value) cancelConfirm()
+  else if (checkout.value) closeCheckout()
 }
 
 function updateColumns() {
@@ -471,10 +499,6 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <p v-if="submitError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
-            {{ submitError }}
-          </p>
-
           <p class="text-center text-xs text-mist-400">
             Data will be sent to this number. No account needed.
           </p>
@@ -486,6 +510,126 @@ onUnmounted(() => {
     <p class="text-sm text-mist-400">
       Tap the arrow on a bundle card to open the order form.
     </p>
+
+    <Teleport to="body">
+      <div
+        v-if="pending"
+        class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/80 p-4 backdrop-blur-sm"
+        @click.self="cancelConfirm"
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-title"
+          class="w-full max-w-sm overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl"
+        >
+          <div class="bg-sun-400 px-6 pt-7 pb-6 text-center text-ink-950">
+            <span class="mx-auto grid size-14 place-items-center rounded-full bg-ink-950/10">
+              <svg
+                viewBox="0 0 24 24"
+                class="size-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 3l7 3v6c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6l7-3z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+            </span>
+            <h2 id="confirm-title" class="mt-4 font-display text-xl font-bold">Confirm Purchase</h2>
+          </div>
+
+          <div class="px-5 py-6 sm:px-6">
+            <p class="text-center text-sm text-mist-400">Sending data to:</p>
+
+            <div class="mt-3 rounded-2xl bg-ink-850 px-4 py-5 text-center">
+              <p class="num font-display text-3xl font-bold tracking-wide text-mist-50">
+                {{ formatPhone(pending.phone) }}
+              </p>
+              <span
+                class="mt-2 inline-flex rounded-full px-3 py-1 font-display text-xs font-bold"
+                :class="pending.chipClass"
+              >
+                {{ pending.bundle.size }} {{ pending.networkName }}
+              </span>
+              <p class="mt-2 text-sm text-mist-400">Name: {{ pending.name }}</p>
+            </div>
+
+            <ul class="mt-5 space-y-3 text-sm leading-snug text-mist-300">
+              <li class="flex gap-2.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  class="mt-0.5 size-4 shrink-0 text-sun-400"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M9 12l2 2 4-4" />
+                </svg>
+                <span>
+                  Check the number first. Data cannot be moved to another number after it is sent.
+                </span>
+              </li>
+              <li class="flex gap-2.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  class="mt-0.5 size-4 shrink-0 text-mint-400"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12a8 8 0 0 1 13.7-5.7L20 8.5" />
+                  <path d="M20 4v4.5h-4.5" />
+                  <path d="M20 12a8 8 0 0 1-13.7 5.7L4 15.5" />
+                  <path d="M4 20v-4.5h4.5" />
+                </svg>
+                <span>
+                  If the payment fails, your money is refunded to your Mobile Money wallet.
+                </span>
+              </li>
+            </ul>
+
+            <p
+              v-if="submitError"
+              class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200"
+              role="alert"
+            >
+              {{ submitError }}
+            </p>
+
+            <div class="mt-5 grid grid-cols-2 gap-3">
+              <button
+                ref="confirmCancelEl"
+                type="button"
+                class="rounded-xl bg-ink-700 px-4 py-3 text-sm font-bold text-mist-100 transition-colors duration-150 hover:bg-ink-600 disabled:opacity-60"
+                :disabled="submitting"
+                @click="cancelConfirm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500 disabled:opacity-60"
+                :disabled="submitting"
+                @click="confirmPay"
+              >
+                {{ submitting ? 'Starting…' : `Pay ${formatCedis(pending.bundle.price)}` }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
 
     <Teleport to="body">
       <div
