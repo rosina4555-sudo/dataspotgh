@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import PaystackPop from '@paystack/inline-js'
-import { bundlesByNetwork, networks } from '@/data/bundles'
+import { networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
 import { createOrder, formatPhone, isValidPhone, normalizePhone, statusInfo } from '@/lib/orders'
@@ -12,11 +12,38 @@ const POLL_LIMIT_MS = 60000
 const CONFIRMED_STATUSES = ['paid', 'processing', 'delivered']
 const FAILED_PAYMENT_STATUSES = ['failed', 'abandoned', 'mismatch']
 
+const loading = ref(true)
+const loadError = ref('')
+const allBundles = ref([])
 const activeNetworkId = ref(networks[0].id)
+const availableNetworks = computed(() =>
+  networks.filter((network) => allBundles.value.some((bundle) => bundle.network === network.id)),
+)
 const activeNetwork = computed(
   () => networks.find((network) => network.id === activeNetworkId.value) ?? networks[0],
 )
-const bundles = computed(() => bundlesByNetwork[activeNetworkId.value] ?? [])
+const bundles = computed(() =>
+  allBundles.value.filter((bundle) => bundle.network === activeNetworkId.value),
+)
+
+async function loadBundles() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const result = await api.bundles()
+    allBundles.value = result.bundles ?? []
+    if (
+      availableNetworks.value.length > 0 &&
+      !availableNetworks.value.some((network) => network.id === activeNetworkId.value)
+    ) {
+      activeNetworkId.value = availableNetworks.value[0].id
+    }
+  } catch (error) {
+    loadError.value = error.message
+  } finally {
+    loading.value = false
+  }
+}
 
 const columns = ref(1)
 const rows = computed(() => {
@@ -418,6 +445,7 @@ function updateColumns() {
 }
 
 onMounted(() => {
+  loadBundles()
   updateColumns()
   window.addEventListener('resize', updateColumns)
   window.addEventListener('keydown', onKeydown)
@@ -431,9 +459,31 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Choose a network">
+    <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div v-for="n in 4" :key="n" class="h-20 rounded-2xl bg-ink-800"></div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div v-for="n in 6" :key="n" class="h-52 rounded-2xl bg-ink-800"></div>
+      </div>
+      <span class="sr-only">Loading bundles…</span>
+    </div>
+
+    <div v-else-if="loadError" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center" role="alert">
+      <p class="text-sm text-red-300">{{ loadError }}</p>
       <button
-        v-for="network in networks"
+        type="button"
+        class="mt-4 rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 hover:bg-sun-300"
+        @click="loadBundles"
+      >
+        Try again
+      </button>
+    </div>
+
+    <template v-else>
+    <div v-if="availableNetworks.length > 0" class="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Choose a network">
+      <button
+        v-for="network in availableNetworks"
         :key="network.id"
         type="button"
         :aria-pressed="activeNetworkId === network.id"
@@ -451,7 +501,11 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <div class="space-y-4">
+    <div v-if="bundles.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-300">
+      No bundles are available right now.
+    </div>
+
+    <div v-else class="space-y-4">
       <template v-for="(row, rowIndex) in rows" :key="rowIndex">
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <article
@@ -610,6 +664,7 @@ onUnmounted(() => {
     <p class="text-sm text-mist-400">
       Tap the arrow on a bundle card to open the order form.
     </p>
+    </template>
 
     <Teleport to="body">
       <div

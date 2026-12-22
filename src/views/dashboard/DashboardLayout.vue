@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { clearSession, getSession, session } from '@/lib/auth'
 
 const route = useRoute()
@@ -52,72 +53,83 @@ function signOut() {
 </script>
 
 <template>
-  <div class="page-wrap py-6 md:py-10">
-    <div class="mb-5 flex items-center justify-between gap-3 lg:hidden">
-      <div>
-        <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase">My account</p>
-        <h1 class="mt-1 font-display text-2xl font-bold text-mist-50">{{ pageTitle }}</h1>
-      </div>
-      <button
-        type="button"
-        class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
-        aria-controls="dashboard-sidebar"
-        :aria-expanded="drawerOpen"
-        aria-label="Open dashboard menu"
-        @click="drawerOpen = true"
-      >
-        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M4 7h16M4 12h16M4 17h16" />
-        </svg>
-        Menu
-      </button>
-    </div>
-
-    <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-      <aside
-        class="sticky top-24 hidden rounded-2xl border border-ink-700 bg-ink-900/70 p-4 lg:block"
-        aria-label="Dashboard navigation"
-      >
-        <div class="flex items-center gap-3 rounded-xl bg-ink-850 px-3 py-3">
-          <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
-            {{ initials }}
-          </span>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-semibold text-mist-50">{{ user.name }}</p>
-            <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
-          </div>
-        </div>
-
-        <nav class="mt-4 space-y-1">
-          <RouterLink
-            v-for="item in nav"
-            :key="item.name"
-            :to="{ name: item.name }"
-            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150"
-            :class="route.name === item.name ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
+  <div class="min-h-screen bg-ink-950 text-mist-100">
+    <header class="sticky top-0 z-30 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur-md lg:hidden">
+      <div class="page-wrap flex h-16 items-center justify-between gap-3">
+        <RouterLink to="/dashboard" class="flex items-center gap-2" aria-label="Dashboard home">
+          <BrandLogo />
+        </RouterLink>
+        <div class="flex items-center gap-2">
+          <span class="hidden text-xs text-mist-400 sm:inline">{{ user.name }}</span>
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
+            aria-controls="dashboard-sidebar"
+            :aria-expanded="drawerOpen"
+            aria-label="Open dashboard menu"
+            @click="drawerOpen = true"
           >
-            <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path :d="item.icon" />
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
-            {{ item.label }}
-          </RouterLink>
-        </nav>
-
-        <button
-          type="button"
-          class="mt-4 w-full rounded-xl border border-ink-600 px-3 py-2.5 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-          @click="signOut"
-        >
-          Sign out
-        </button>
-      </aside>
-
-      <div class="min-w-0">
-        <div class="mb-5 hidden lg:block">
-          <h1 class="font-display text-3xl font-bold tracking-tight text-mist-50">{{ pageTitle }}</h1>
-          <p class="mt-1 text-sm text-mist-400">Manage your data bundles, wallet and account.</p>
+            Menu
+          </button>
         </div>
-        <RouterView />
+      </div>
+    </header>
+
+    <div class="page-wrap py-6 md:py-10">
+      <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+        <aside
+          class="sticky top-6 hidden rounded-2xl border border-ink-700 bg-ink-900/70 p-4 lg:block"
+          aria-label="Dashboard navigation"
+        >
+          <RouterLink to="/dashboard" class="mb-4 flex items-center gap-2" aria-label="Dashboard home">
+            <BrandLogo />
+          </RouterLink>
+
+          <div class="flex items-center gap-3 rounded-xl bg-ink-850 px-3 py-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
+              {{ initials }}
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-mist-50">{{ user.name }}</p>
+              <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
+            </div>
+          </div>
+
+          <nav class="mt-4 space-y-1">
+            <RouterLink
+              v-for="item in nav"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150"
+              :class="route.name === item.name ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
+            >
+              <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path :d="item.icon" />
+              </svg>
+              {{ item.label }}
+            </RouterLink>
+          </nav>
+
+          <button
+            type="button"
+            class="mt-4 w-full rounded-xl border border-ink-600 px-3 py-2.5 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+            @click="signOut"
+          >
+            Sign out
+          </button>
+        </aside>
+
+        <div class="min-w-0">
+          <div class="mb-5">
+            <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase lg:hidden">My account</p>
+            <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-mist-50 lg:text-3xl">{{ pageTitle }}</h1>
+            <p class="mt-1 text-sm text-mist-400">Manage your data bundles, wallet and account.</p>
+          </div>
+          <RouterView />
+        </div>
       </div>
     </div>
 
@@ -133,10 +145,9 @@ function signOut() {
             aria-label="Dashboard menu"
           >
             <div class="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-4">
-              <div class="min-w-0">
-                <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase">My account</p>
-                <p class="truncate text-base font-semibold text-mist-50">{{ user.name }}</p>
-              </div>
+              <RouterLink to="/dashboard" class="flex items-center gap-2" aria-label="Dashboard home">
+                <BrandLogo />
+              </RouterLink>
               <button
                 type="button"
                 class="grid size-9 shrink-0 place-items-center rounded-lg text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
@@ -153,7 +164,10 @@ function signOut() {
               <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
                 {{ initials }}
               </span>
-              <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-mist-50">{{ user.name }}</p>
+                <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
+              </div>
             </div>
 
             <nav class="flex-1 space-y-1 overflow-y-auto p-3">

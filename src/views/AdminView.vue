@@ -1,16 +1,41 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
 const router = useRouter()
 const loading = ref(true)
 const bulkLoading = ref('')
+const mobileMenuOpen = ref(false)
 const actionError = ref('')
 const actionSuccess = ref('')
 const activeTab = ref('bundles')
 const data = ref(null)
+
+const adminTabs = [
+  { id: 'bundles', label: 'Bundles & pricing' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'packages', label: 'Provider packages' },
+]
+
+const adminUser = computed(() => getSession()?.user ?? {})
+const adminInitials = computed(() => {
+  const name = String(adminUser.value.name ?? '').trim()
+  if (!name) return 'A'
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+})
+
+function selectAdminTab(id) {
+  activeTab.value = id
+  mobileMenuOpen.value = false
+}
 
 const NETWORK_LABELS = {
   mtn: 'MTN',
@@ -59,6 +84,7 @@ function packagesFor(bundle) {
 function signOut() {
   clearSession()
   data.value = null
+  mobileMenuOpen.value = false
   router.push('/login')
 }
 
@@ -177,7 +203,71 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="page-wrap min-h-[70vh] py-10 md:py-14">
+  <div class="min-h-screen bg-ink-950 text-mist-100">
+    <header class="sticky top-0 z-30 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur-md lg:hidden">
+      <div class="page-wrap flex h-16 items-center justify-between gap-3">
+        <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home">
+          <BrandLogo />
+        </RouterLink>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
+          aria-controls="admin-sidebar"
+          :aria-expanded="mobileMenuOpen"
+          aria-label="Open admin menu"
+          @click="mobileMenuOpen = true"
+        >
+          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+          Menu
+        </button>
+      </div>
+    </header>
+
+    <div class="page-wrap py-6 md:py-10">
+      <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+        <aside
+          class="sticky top-6 hidden rounded-2xl border border-ink-700 bg-ink-900/70 p-4 lg:block"
+          aria-label="Admin navigation"
+        >
+          <RouterLink to="/admin" class="mb-4 flex items-center gap-2" aria-label="Admin console home">
+            <BrandLogo />
+          </RouterLink>
+
+          <div class="flex items-center gap-3 rounded-xl bg-ink-850 px-3 py-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
+              {{ adminInitials }}
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-mist-50">{{ adminUser.name }}</p>
+              <p class="truncate text-xs text-mist-400">{{ adminUser.email }}</p>
+            </div>
+          </div>
+
+          <nav class="mt-4 space-y-1">
+            <button
+              v-for="tab in adminTabs"
+              :key="tab.id"
+              type="button"
+              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150"
+              :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
+              @click="selectAdminTab(tab.id)"
+            >
+              {{ tab.label }}
+            </button>
+          </nav>
+
+          <button
+            type="button"
+            class="mt-4 w-full rounded-xl border border-ink-600 px-3 py-2.5 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+            @click="signOut"
+          >
+            Sign out
+          </button>
+        </aside>
+
+        <main class="min-w-0">
     <div
       v-if="!data && loading"
       class="animate-pulse"
@@ -272,19 +362,13 @@ onMounted(load)
 
     <div v-if="data" class="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 class="font-display text-3xl font-bold text-mist-50">Operations console</h1>
+          <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase">Admin</p>
+          <h1 class="mt-1 font-display text-2xl font-bold text-mist-50 md:text-3xl">Operations console</h1>
           <p class="mt-1 text-sm text-mist-400">
             Provider wallet, catalogue pricing and fulfilment health
             <span v-if="data?.tenant"> · {{ data.tenant.name }}</span>
           </p>
         </div>
-        <button
-          type="button"
-          class="rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-ink-800"
-          @click="signOut"
-        >
-          Sign out
-        </button>
       </div>
 
       <div
@@ -327,24 +411,7 @@ onMounted(load)
         </div>
       </div>
 
-      <div v-if="data" class="mt-8 flex gap-2 border-b border-ink-700 pb-3">
-        <button
-          v-for="tab in [
-            { id: 'bundles', label: 'Bundles & pricing' },
-            { id: 'orders', label: 'Orders' },
-            { id: 'packages', label: 'Provider packages' },
-          ]"
-          :key="tab.id"
-          type="button"
-          class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-          :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:bg-ink-800'"
-          @click="activeTab = tab.id"
-        >
-          {{ tab.label }}
-        </button>
-      </div>
-
-      <div v-if="data && activeTab === 'bundles'" class="mt-6 space-y-6">
+      <div v-if="data && activeTab === 'bundles'" class="mt-8 space-y-6">
         <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -568,5 +635,70 @@ onMounted(load)
           </tbody>
         </table>
       </div>
-  </main>
+        </main>
+      </div>
+    </div>
+
+    <Teleport to="body">
+      <div v-if="mobileMenuOpen" class="fixed inset-0 z-50 lg:hidden">
+        <div class="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" @click="mobileMenuOpen = false"></div>
+        <aside
+          id="admin-sidebar"
+          class="absolute top-0 right-0 flex h-full w-72 max-w-[85vw] flex-col border-l border-ink-700 bg-ink-900 shadow-2xl"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin menu"
+        >
+          <div class="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-4">
+            <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home" @click="mobileMenuOpen = false">
+              <BrandLogo />
+            </RouterLink>
+            <button
+              type="button"
+              class="grid size-9 shrink-0 place-items-center rounded-lg text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+              aria-label="Close admin menu"
+              @click="mobileMenuOpen = false"
+            >
+              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3 border-b border-ink-700 px-4 py-4">
+            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
+              {{ adminInitials }}
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-mist-50">{{ adminUser.name }}</p>
+              <p class="truncate text-xs text-mist-400">{{ adminUser.email }}</p>
+            </div>
+          </div>
+
+          <nav class="flex-1 space-y-1 overflow-y-auto p-3">
+            <button
+              v-for="tab in adminTabs"
+              :key="tab.id"
+              type="button"
+              class="flex w-full items-center rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors duration-150"
+              :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-200 hover:bg-ink-800 hover:text-mist-50'"
+              @click="selectAdminTab(tab.id)"
+            >
+              {{ tab.label }}
+            </button>
+          </nav>
+
+          <div class="border-t border-ink-700 p-3">
+            <button
+              type="button"
+              class="w-full rounded-xl border border-ink-600 px-3 py-3 text-left text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+              @click="signOut"
+            >
+              Sign out
+            </button>
+          </div>
+        </aside>
+      </div>
+    </Teleport>
+  </div>
 </template>

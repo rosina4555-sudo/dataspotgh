@@ -28,7 +28,7 @@ const router = createRouter({
     {
       path: '/dashboard',
       component: () => import('../views/dashboard/DashboardLayout.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, appLayout: true },
       children: [
         {
           path: '',
@@ -72,6 +72,7 @@ const router = createRouter({
       path: '/admin',
       name: 'admin',
       component: () => import('../views/AdminView.vue'),
+      meta: { appLayout: true },
     },
   ],
 })

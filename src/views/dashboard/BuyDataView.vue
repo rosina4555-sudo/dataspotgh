@@ -6,6 +6,7 @@ import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
 import { formatPhone, isValidPhone, normalizePhone } from '@/lib/orders'
 import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderStatusInfo } from '@/lib/account'
+import { networks as networkConfigs } from '@/data/bundles'
 import { openPaystackPopup } from '@/lib/paystack'
 
 const POLL_INTERVAL_MS = 3000
@@ -32,33 +33,14 @@ let pollTimer = null
 let pollStartedAt = 0
 let popupHandle = null
 
-const networkOrder = ['mtn', 'airtel', 'telecel', 'mashup']
-
-const NETWORK_STYLES = {
-  mtn: {
-    tabClass: 'bg-sun-400 text-ink-950',
-    chipClass: 'bg-sun-400 text-ink-950',
-    blurb: 'Widest coverage',
-  },
-  airtel: {
-    tabClass: 'bg-net-airtel text-white',
-    chipClass: 'bg-net-airtel text-white',
-    blurb: 'Everyday value',
-  },
-  telecel: {
-    tabClass: 'bg-net-telecel text-white',
-    chipClass: 'bg-net-telecel text-white',
-    blurb: 'Fast and reliable',
-  },
-  mashup: {
-    tabClass: 'bg-black text-net-mashup ring-1 ring-ink-600',
-    chipClass: 'bg-black text-net-mashup ring-1 ring-ink-600',
-    blurb: 'Long validity',
-  },
-}
+const networkMap = Object.fromEntries(networkConfigs.map((network) => [network.id, network]))
 
 const availableNetworks = computed(() =>
-  networkOrder.filter((code) => bundles.value.some((bundle) => bundle.network === code)),
+  networkConfigs.filter((network) => bundles.value.some((bundle) => bundle.network === network.id)),
+)
+
+const activeNetworkConfig = computed(
+  () => networkMap[activeNetwork.value] ?? networkConfigs[0],
 )
 
 const visibleBundles = computed(() =>
@@ -108,8 +90,8 @@ async function load() {
     bundles.value = bundleResult.bundles ?? []
     wallet.value = walletResult.wallet ?? { balance_pesewas: 0 }
     if (!form.phone) form.phone = session.user?.phone ?? ''
-    if (!availableNetworks.value.includes(activeNetwork.value) && availableNetworks.value.length > 0) {
-      activeNetwork.value = availableNetworks.value[0]
+    if (!availableNetworks.value.some((network) => network.id === activeNetwork.value) && availableNetworks.value.length > 0) {
+      activeNetwork.value = availableNetworks.value[0].id
     }
   } catch (err) {
     if (err.status === 401) {
@@ -464,21 +446,21 @@ onUnmounted(() => {
 
         <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Choose a network">
           <button
-            v-for="code in availableNetworks"
-            :key="code"
+            v-for="network in availableNetworks"
+            :key="network.id"
             type="button"
-            :aria-pressed="activeNetwork === code"
+            :aria-pressed="activeNetwork === network.id"
             class="flex flex-col items-start gap-1 rounded-2xl px-4 py-3.5 text-left transition-opacity duration-150"
             :class="[
-              NETWORK_STYLES[code]?.tabClass,
-              activeNetwork === code
+              network.tabClass,
+              activeNetwork === network.id
                 ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950'
                 : 'opacity-80 hover:opacity-100',
             ]"
-            @click="selectNetwork(code)"
+            @click="selectNetwork(network.id)"
           >
-            <span class="font-display text-lg leading-none font-bold">{{ NETWORK_LABELS[code] ?? code }}</span>
-            <span class="text-xs font-medium opacity-80">{{ NETWORK_STYLES[code]?.blurb }}</span>
+            <span class="font-display text-lg leading-none font-bold">{{ NETWORK_LABELS[network.id] ?? network.name }}</span>
+            <span class="text-xs font-medium opacity-80">{{ network.blurb }}</span>
           </button>
         </div>
       </section>
@@ -492,34 +474,63 @@ onUnmounted(() => {
             v-for="bundle in visibleBundles"
             :key="bundle.id"
             type="button"
-            class="rounded-2xl border bg-ink-900/60 p-5 text-left transition-colors duration-150 hover:border-sun-400/60"
-            :class="selectedId === bundle.id ? 'border-sun-400 ring-2 ring-sun-400/60' : 'border-ink-700'"
+            class="flex w-full flex-col rounded-2xl p-5 text-left shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:p-6"
+            :class="[
+              (networkMap[bundle.network] ?? activeNetworkConfig).cardClass,
+              selectedId === bundle.id ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950' : '',
+            ]"
             :aria-pressed="selectedId === bundle.id"
             @click="selectBundle(bundle)"
           >
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <p class="font-display text-3xl leading-none font-bold text-mist-50">{{ bundle.size }}</p>
-                <p class="mt-2 text-sm text-mist-300">
-                  {{ NETWORK_FULL_NAMES[bundle.network] ?? NETWORK_LABELS[bundle.network] ?? bundle.network }} bundle
-                </p>
-              </div>
+            <div class="flex items-start justify-between gap-3">
               <span
-                class="rounded-full px-2.5 py-1 text-xs font-bold"
-                :class="NETWORK_STYLES[bundle.network]?.chipClass"
+                class="inline-flex items-center rounded-full border-2 px-3 py-1 font-display text-xs leading-none font-bold tracking-wide uppercase"
+                :class="(networkMap[bundle.network] ?? activeNetworkConfig).pillClass"
               >
-                {{ NETWORK_LABELS[bundle.network] ?? bundle.network }}
+                {{ (networkMap[bundle.network] ?? activeNetworkConfig).name }}
+              </span>
+              <span
+                class="grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150"
+                :class="(networkMap[bundle.network] ?? activeNetworkConfig).btnClass"
+                aria-hidden="true"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-5 transition-transform duration-150"
+                  :class="selectedId === bundle.id ? 'rotate-180' : ''"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
               </span>
             </div>
-            <div class="mt-5 flex items-end justify-between gap-3">
-              <span class="num font-display text-xl font-bold text-sun-400">{{ formatCedis(bundle.price) }}</span>
-              <span class="text-xs text-mist-400">{{ bundle.validity }}</span>
-            </div>
+
+            <span class="mt-5 font-display text-4xl leading-none font-bold">{{ bundle.size }}</span>
             <span
-              v-if="bundle.tag"
-              class="mt-3 inline-flex rounded-full bg-sun-400/15 px-2.5 py-1 text-xs font-semibold text-sun-300"
+              class="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-medium"
+              :class="(networkMap[bundle.network] ?? activeNetworkConfig).subClass"
             >
-              {{ bundle.tag }}
+              {{ (networkMap[bundle.network] ?? activeNetworkConfig).name }} Bundle
+              <span
+                v-if="bundle.tag"
+                class="rounded-full px-2 py-0.5 text-xs font-bold"
+                :class="(networkMap[bundle.network] ?? activeNetworkConfig).tagClass"
+              >
+                {{ bundle.tag }}
+              </span>
+            </span>
+
+            <span class="mt-6 flex w-full items-end justify-between gap-3">
+              <span class="num font-display text-2xl font-bold sm:text-3xl">
+                {{ formatCedis(bundle.price) }}
+              </span>
+              <span class="text-xs font-medium" :class="(networkMap[bundle.network] ?? activeNetworkConfig).subClass">
+                {{ bundle.validity }}
+              </span>
             </span>
           </button>
         </div>
@@ -534,7 +545,7 @@ onUnmounted(() => {
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span
             class="inline-flex rounded-lg px-2.5 py-1.5 font-display text-xs font-bold"
-            :class="NETWORK_STYLES[selectedBundle.network]?.chipClass"
+            :class="(networkMap[selectedBundle.network] ?? activeNetworkConfig).chipClass"
           >
             {{ NETWORK_LABELS[selectedBundle.network] ?? selectedBundle.network }}
           </span>
