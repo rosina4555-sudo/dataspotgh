@@ -180,12 +180,79 @@ onMounted(load)
   <main class="page-wrap min-h-[70vh] py-10 md:py-14">
     <div
       v-if="!data && loading"
-      class="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center"
+      class="animate-pulse"
       role="status"
       aria-live="polite"
+      aria-label="Loading operations console"
     >
-      <span class="h-9 w-9 animate-spin rounded-full border-2 border-ink-600 border-t-sun-400" aria-hidden="true"></span>
-      <p class="text-sm font-medium text-mist-300">Loading operations console…</p>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-3">
+          <div class="h-8 w-56 rounded-lg bg-ink-800"></div>
+          <div class="h-4 w-80 max-w-full rounded bg-ink-800"></div>
+        </div>
+        <div class="h-10 w-24 rounded-xl bg-ink-800"></div>
+      </div>
+
+      <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div v-for="n in 4" :key="n" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
+          <div class="h-3 w-24 rounded bg-ink-800"></div>
+          <div class="mt-4 h-8 w-28 rounded bg-ink-800"></div>
+          <div class="mt-3 h-3 w-36 rounded bg-ink-800"></div>
+        </div>
+      </div>
+
+      <div class="mt-8 flex gap-2 border-b border-ink-700 pb-3">
+        <div class="h-9 w-36 rounded-xl bg-ink-800"></div>
+        <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
+        <div class="h-9 w-36 rounded-xl bg-ink-800"></div>
+      </div>
+
+      <div class="mt-6 rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-2">
+            <div class="h-5 w-36 rounded bg-ink-800"></div>
+            <div class="h-3 w-80 max-w-full rounded bg-ink-800"></div>
+          </div>
+          <div class="flex gap-2">
+            <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
+            <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
+          </div>
+        </div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div v-for="n in 4" :key="n" class="rounded-xl border border-ink-700 bg-ink-950/60 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="h-4 w-20 rounded bg-ink-800"></div>
+              <div class="h-3 w-16 rounded bg-ink-800"></div>
+            </div>
+            <div class="mt-3 flex gap-2">
+              <div class="h-7 w-14 rounded-lg bg-ink-800"></div>
+              <div class="h-7 w-14 rounded-lg bg-ink-800"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/50">
+        <div class="h-10 border-b border-ink-700 bg-ink-950/40"></div>
+        <div
+          v-for="n in 6"
+          :key="n"
+          class="flex items-center gap-6 border-b border-ink-700/70 px-4 py-4 last:border-0"
+        >
+          <div class="space-y-2">
+            <div class="h-4 w-32 rounded bg-ink-800"></div>
+            <div class="h-3 w-40 rounded bg-ink-800"></div>
+          </div>
+          <div class="h-4 w-16 rounded bg-ink-800"></div>
+          <div class="h-8 w-24 rounded-lg bg-ink-800"></div>
+          <div class="h-4 w-28 rounded bg-ink-800"></div>
+          <div class="h-8 w-40 rounded-lg bg-ink-800"></div>
+          <div class="h-4 w-20 rounded bg-ink-800"></div>
+          <div class="ml-auto h-8 w-24 rounded-lg bg-ink-800"></div>
+        </div>
+      </div>
+
+      <span class="sr-only">Loading operations console…</span>
     </div>
 
     <div
