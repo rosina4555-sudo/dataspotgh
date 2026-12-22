@@ -1,11 +1,19 @@
 <script setup>
 import { ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import { clearSession, session } from '@/lib/auth'
 import { ui } from '@/lib/ui'
 
 const route = useRoute()
+const router = useRouter()
 const menuOpen = ref(false)
+
+function signOut() {
+  clearSession()
+  menuOpen.value = false
+  router.push('/')
+}
 
 const links = [
   { label: 'Bundles', href: '/#bundles' },
@@ -55,18 +63,35 @@ function openTrack() {
       </nav>
 
       <div class="hidden items-center gap-2 md:flex">
-        <RouterLink
-          to="/login"
-          class="rounded-xl px-4 py-2.5 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-        >
-          Sign in
-        </RouterLink>
-        <RouterLink
-          to="/signup"
-          class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
-        >
-          Create account
-        </RouterLink>
+        <template v-if="session">
+          <RouterLink
+            :to="session.user?.role === 'admin' ? '/admin' : '/dashboard'"
+            class="rounded-xl px-4 py-2.5 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+          >
+            {{ session.user?.role === 'admin' ? 'Admin console' : 'Dashboard' }}
+          </RouterLink>
+          <button
+            type="button"
+            class="rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+            @click="signOut"
+          >
+            Sign out
+          </button>
+        </template>
+        <template v-else>
+          <RouterLink
+            to="/login"
+            class="rounded-xl px-4 py-2.5 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+          >
+            Sign in
+          </RouterLink>
+          <RouterLink
+            to="/signup"
+            class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500"
+          >
+            Create account
+          </RouterLink>
+        </template>
       </div>
 
       <button
@@ -131,7 +156,23 @@ function openTrack() {
             {{ link.label }}
           </a>
         </template>
-        <div class="mt-3 grid grid-cols-2 gap-3">
+        <div v-if="session" class="mt-3 grid grid-cols-2 gap-3">
+          <RouterLink
+            :to="session.user?.role === 'admin' ? '/admin' : '/dashboard'"
+            class="rounded-xl bg-sun-400 px-4 py-3 text-center text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300"
+            @click="menuOpen = false"
+          >
+            {{ session.user?.role === 'admin' ? 'Admin console' : 'Dashboard' }}
+          </RouterLink>
+          <button
+            type="button"
+            class="rounded-xl border border-ink-600 px-4 py-3 text-center text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
+            @click="signOut"
+          >
+            Sign out
+          </button>
+        </div>
+        <div v-else class="mt-3 grid grid-cols-2 gap-3">
           <RouterLink
             to="/login"
             class="rounded-xl border border-ink-600 px-4 py-3 text-center text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"

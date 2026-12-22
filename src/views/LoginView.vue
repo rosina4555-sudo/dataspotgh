@@ -1,11 +1,16 @@
 <script setup>
 import { reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { api } from '@/lib/api'
+import { saveSession } from '@/lib/auth'
 
+const route = useRoute()
+const router = useRouter()
 const form = reactive({ email: '', password: '' })
 const errors = reactive({ email: '', password: '' })
 const showPassword = ref(false)
 const submitting = ref(false)
+const submitError = ref('')
 const done = ref(false)
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,10 +25,25 @@ async function submit() {
   if (submitting.value) return
   if (!validate()) return
   submitting.value = true
-  await new Promise((resolve) => window.setTimeout(resolve, 400))
-  submitting.value = false
-  done.value = true
-  form.password = ''
+  submitError.value = ''
+  try {
+    const session = await api.login({
+      email: form.email.trim(),
+      password: form.password,
+    })
+    saveSession(session)
+    form.password = ''
+    if (session.user?.role === 'admin') {
+      await router.push(typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/admin') ? route.query.redirect : '/admin')
+      return
+    }
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/dashboard') ? route.query.redirect : '/dashboard'
+    await router.push(redirect)
+  } catch (error) {
+    submitError.value = error.message
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -169,6 +189,8 @@ async function submit() {
                 </p>
               </div>
 
+              <p v-if="submitError" class="text-sm text-red-300" role="alert">{{ submitError }}</p>
+
               <button
                 type="submit"
                 class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sun-400 px-6 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500 disabled:opacity-60"
@@ -214,10 +236,10 @@ async function submit() {
               </svg>
             </span>
             <h1 class="mt-4 font-display text-2xl font-bold text-mist-50 sm:text-3xl">
-              Preview mode
+              You are signed in
             </h1>
             <p class="mt-2 leading-relaxed text-mist-300">
-              No account was checked yet. Sign in opens when the backend is connected.
+              Your account session is ready. Your personal dashboard is coming soon; you can buy a bundle as a guest in the meantime.
             </p>
             <div class="mt-6 flex flex-col gap-3 sm:flex-row">
               <RouterLink

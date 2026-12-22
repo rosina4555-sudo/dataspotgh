@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, token } = {}) {
   let response
   try {
     response = await fetch(`${BASE_URL}${path}`, {
@@ -19,6 +19,7 @@ async function request(path, { method = 'GET', body } = {}) {
       headers: {
         Accept: 'application/json',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     })
@@ -69,5 +70,73 @@ export const api = {
   },
   pay(ref) {
     return request(`/api/orders/${encodeURIComponent(ref)}/pay`, { method: 'POST' })
+  },
+
+  login(payload) {
+    return request('/api/auth/login', { method: 'POST', body: payload })
+  },
+  signup(payload) {
+    return request('/api/auth/signup', { method: 'POST', body: payload })
+  },
+  me(token) {
+    return request('/api/auth/me', { token })
+  },
+
+  accountOverview(token) {
+    return request('/api/account/overview', { token })
+  },
+  accountUpdateProfile(token, payload) {
+    return request('/api/account/profile', { method: 'PATCH', body: payload, token })
+  },
+  accountChangePassword(token, payload) {
+    return request('/api/account/password', { method: 'PATCH', body: payload, token })
+  },
+  accountOrders(token, status = '') {
+    const query = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : ''
+    return request(`/api/account/orders${query}`, { token })
+  },
+  accountCreateOrder(token, payload) {
+    return request('/api/account/orders', { method: 'POST', body: payload, token })
+  },
+  accountTransactions(token) {
+    return request('/api/account/transactions', { token })
+  },
+  accountWallet(token) {
+    return request('/api/account/wallet', { token })
+  },
+  accountStartTopup(token, payload) {
+    return request('/api/account/wallet/topups', { method: 'POST', body: payload, token })
+  },
+  accountTopup(token, ref) {
+    return request(`/api/account/wallet/topups/${encodeURIComponent(ref)}`, { token })
+  },
+  accountVerifyTopup(token, ref) {
+    return request(`/api/account/wallet/topups/${encodeURIComponent(ref)}/verify`, { method: 'POST', token })
+  },
+
+  adminOverview(token) {
+    return request('/api/admin/overview', { token })
+  },
+  adminBulkVisibility(token, patch) {
+    return request('/api/admin/bundles/visibility', { method: 'PATCH', body: patch, token })
+  },
+  adminUpdateBundle(token, id, patch) {
+    return request(`/api/admin/bundles/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch, token })
+  },
+  adminMapBundle(token, id, packageId) {
+    return request(`/api/admin/bundles/${encodeURIComponent(id)}/map`, {
+      method: 'POST',
+      body: { package_id: packageId },
+      token,
+    })
+  },
+  adminRetryOrder(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/retry`, { method: 'POST', token })
+  },
+  adminInitiateRefund(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund`, { method: 'POST', token })
+  },
+  adminVerifyRefund(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund/verify`, { method: 'POST', token })
   },
 }
