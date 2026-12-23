@@ -15,7 +15,7 @@ const adminTabs = [
     id: 'bundles',
     label: 'Bundles & pricing',
     title: 'Bundles & pricing',
-    subtitle: 'Set retail prices, provider packages and visibility for each bundle.',
+    subtitle: 'Set main store retail prices, agent base prices, provider packages and visibility.',
     tile: 'bg-[#3a2f12] text-[#ffc44d]',
     paths: ['M12 3 4 7.5v9L12 21l8-4.5v-9z', 'M4 7.5 12 12l8-4.5', 'M12 12v9'],
   },
@@ -204,6 +204,7 @@ function populateBundleEdits(bundles) {
   for (const bundle of bundles) {
     edits[bundle.id] = {
       price: (bundle.price_pesewas / 100).toFixed(2),
+      agentPrice: ((bundle.agent_price_pesewas ?? bundle.price_pesewas) / 100).toFixed(2),
       active: bundle.active,
     }
     mapEdits[bundle.id] = bundle.provider_package_id ?? ''
@@ -365,13 +366,19 @@ async function saveBundle(bundle) {
   actionSuccess.value = ''
   const edit = edits[bundle.id]
   const pesewas = Math.round(Number(edit?.price) * 100)
+  const agentPesewas = Math.round(Number(edit?.agentPrice) * 100)
   if (!Number.isFinite(pesewas) || pesewas < 100) {
     actionError.value = `${bundle.id}: enter a retail price of at least GHS 1.00.`
+    return
+  }
+  if (!Number.isFinite(agentPesewas) || agentPesewas < 100) {
+    actionError.value = `${bundle.id}: enter an agent base price of at least GHS 1.00.`
     return
   }
   try {
     await api.adminUpdateBundle(getSession().token, bundle.id, {
       price_pesewas: pesewas,
+      agent_price_pesewas: agentPesewas,
       active: Boolean(edit.active),
     })
     actionSuccess.value = `${bundle.id} saved.`
@@ -925,12 +932,13 @@ onMounted(load)
             </section>
 
             <div class="dash-card overflow-x-auto">
-              <table class="w-full min-w-[900px] text-left text-sm">
+              <table class="w-full min-w-[1050px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Bundle</th>
                     <th class="px-4 py-3 font-semibold">Provider cost</th>
-                    <th class="px-4 py-3 font-semibold">Retail (GHS)</th>
+                    <th class="px-4 py-3 font-semibold">Main retail (GHS)</th>
+                    <th class="px-4 py-3 font-semibold">Agent base (GHS)</th>
                     <th class="px-4 py-3 font-semibold">Margin</th>
                     <th class="px-4 py-3 font-semibold">Provider package</th>
                     <th class="px-4 py-3 font-semibold">Visible</th>
@@ -954,7 +962,17 @@ onMounted(load)
                         min="1"
                         step="0.01"
                         class="w-24 rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-sm text-mist-50"
-                        :aria-label="`Retail price for ${bundle.id}`"
+                        :aria-label="`Main retail price for ${bundle.id}`"
+                      />
+                    </td>
+                    <td class="px-4 py-3">
+                      <input
+                        v-model="edits[bundle.id].agentPrice"
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        class="w-24 rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-sm text-mist-50"
+                        :aria-label="`Agent base price for ${bundle.id}`"
                       />
                     </td>
                     <td class="num px-4 py-3">
@@ -990,7 +1008,7 @@ onMounted(load)
                           class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 hover:bg-sun-300"
                           @click="saveBundle(bundle)"
                         >
-                          Save price
+                          Save prices
                         </button>
                         <button
                           type="button"
