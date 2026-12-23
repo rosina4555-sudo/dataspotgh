@@ -71,6 +71,9 @@ export const api = {
   pay(ref) {
     return request(`/api/orders/${encodeURIComponent(ref)}/pay`, { method: 'POST' })
   },
+  deliveryStats() {
+    return request('/api/stats/delivery')
+  },
 
   login(payload) {
     return request('/api/auth/login', { method: 'POST', body: payload })
