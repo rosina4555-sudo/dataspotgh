@@ -79,6 +79,12 @@ const router = createRouter({
           meta: { requiresAuth: true, title: 'My store', agentOnly: true },
         },
         {
+          path: 'agent/orders',
+          name: 'dashboard-agent-orders',
+          component: () => import('../views/dashboard/AgentStoreOrdersView.vue'),
+          meta: { requiresAuth: true, title: 'Store orders', agentOnly: true },
+        },
+        {
           path: 'agent/earnings',
           name: 'dashboard-agent-earnings',
           component: () => import('../views/dashboard/AgentEarningsView.vue'),
