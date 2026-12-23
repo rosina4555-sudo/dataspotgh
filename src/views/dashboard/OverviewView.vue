@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
-import { clearSession, getSession } from '@/lib/auth'
+import { clearSession, getSession, updateSessionUser } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
 import { ui } from '@/lib/ui'
 import {
@@ -17,6 +17,32 @@ const loading = ref(true)
 const error = ref('')
 const overview = ref(null)
 const availableNetworkIds = ref([])
+const agentStore = ref(null)
+const agentStoreChecked = ref(false)
+const agentUpgrading = ref(false)
+const agentError = ref('')
+
+const userRole = computed(() => overview.value?.user?.role ?? getSession()?.user?.role ?? 'user')
+
+async function becomeAgent() {
+  if (agentUpgrading.value) return
+  agentUpgrading.value = true
+  agentError.value = ''
+  try {
+    const result = await api.accountBecomeAgent(getSession().token)
+    updateSessionUser(result.user)
+    await router.push({ name: 'dashboard-agent-store' })
+  } catch (err) {
+    if (err.status === 401) {
+      clearSession()
+      await router.replace('/login')
+      return
+    }
+    agentError.value = err.message
+  } finally {
+    agentUpgrading.value = false
+  }
+}
 
 const firstName = computed(() => {
   const name = String(overview.value?.user?.name ?? '').trim()
@@ -109,6 +135,18 @@ async function load() {
     overview.value = overviewResult
     const ids = new Set((bundlesResult.bundles ?? []).map((bundle) => bundle.network))
     availableNetworkIds.value = networkTiles.map((network) => network.id).filter((id) => ids.has(id))
+    if (overviewResult.user?.role === 'agent') {
+      try {
+        const storeResult = await api.agentStore(session.token)
+        agentStore.value = storeResult.store ?? null
+      } catch {
+        agentStore.value = null
+      } finally {
+        agentStoreChecked.value = true
+      }
+    } else {
+      agentStoreChecked.value = true
+    }
   } catch (err) {
     if (err.status === 401) {
       clearSession()
@@ -210,6 +248,18 @@ onMounted(load)
               </svg>
               Buy data
             </RouterLink>
+            <RouterLink
+              v-if="userRole === 'agent'"
+              :to="{ name: 'dashboard-agent-store' }"
+              class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300"
+            >
+              <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9.5 5.5 5h13L20 9.5" />
+                <path d="M4 9.5h16V20H4z" />
+                <path d="M9 20v-5h6v5" />
+              </svg>
+              My store
+            </RouterLink>
           </div>
 
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -246,6 +296,53 @@ onMounted(load)
               Track order
             </button>
           </div>
+        </div>
+      </section>
+
+      <section
+        v-if="userRole === 'user'"
+        class="dash-card dash-card-bar border-sun-400/30 bg-linear-to-br from-[#2a230f] via-dash-900 to-dash-900 p-5 sm:p-6"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold tracking-[0.16em] text-sun-400 uppercase">Become an agent</p>
+            <h2 class="mt-1 font-display text-lg font-bold text-white">Open your own data shop</h2>
+            <p class="mt-1 max-w-xl text-sm text-mist-300">
+              Create a storefront, set your prices and earn the profit on every sale. No approval needed.
+            </p>
+            <p v-if="agentError" class="mt-3 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
+              {{ agentError }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+            :disabled="agentUpgrading"
+            @click="becomeAgent"
+          >
+            {{ agentUpgrading ? 'Opening…' : 'Open your shop' }}
+          </button>
+        </div>
+      </section>
+
+      <section
+        v-if="userRole === 'agent' && agentStoreChecked && !agentStore"
+        class="dash-card dash-card-bar border-aqua-500/30 bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold tracking-[0.16em] text-aqua-300 uppercase">Agent account</p>
+            <h2 class="mt-1 font-display text-lg font-bold text-white">Your shop is not open yet</h2>
+            <p class="mt-1 max-w-xl text-sm text-mist-300">
+              Create your store name, set bundle prices and share your store link to start selling.
+            </p>
+          </div>
+          <RouterLink
+            :to="{ name: 'dashboard-agent-store' }"
+            class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+          >
+            Set up my shop
+          </RouterLink>
         </div>
       </section>
 
