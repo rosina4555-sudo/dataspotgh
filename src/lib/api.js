@@ -55,6 +55,9 @@ export const api = {
   bundles() {
     return request('/api/bundles')
   },
+  contact() {
+    return request('/api/contact')
+  },
   createOrder(payload) {
     return request('/api/orders', { method: 'POST', body: payload })
   },
