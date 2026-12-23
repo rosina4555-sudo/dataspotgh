@@ -882,11 +882,12 @@ onMounted(load)
 
           <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">
             <div class="dash-card overflow-x-auto">
-              <table class="w-full min-w-[900px] text-left text-sm">
+              <table class="w-full min-w-[1040px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Order</th>
                     <th class="px-4 py-3 font-semibold">Customer</th>
+                    <th class="px-4 py-3 font-semibold">Source</th>
                     <th class="px-4 py-3 font-semibold">Amount</th>
                     <th class="px-4 py-3 font-semibold">Status</th>
                     <th class="px-4 py-3 font-semibold">Fulfilment</th>
@@ -897,13 +898,33 @@ onMounted(load)
                 </thead>
                 <tbody class="divide-y divide-dash-700/50">
                   <tr v-if="!listLoading && data.orders.length === 0">
-                    <td colspan="8" class="px-4 py-10 text-center text-sm text-mist-400">No orders yet.</td>
+                    <td colspan="9" class="px-4 py-10 text-center text-sm text-mist-400">No orders yet.</td>
                   </tr>
                   <tr v-for="order in data.orders" :key="order.id" class="transition-colors hover:bg-dash-850/40">
                     <td class="num px-4 py-3 font-semibold text-white">{{ order.ref }}</td>
                     <td class="px-4 py-3 text-mist-200">
                       {{ order.customer_name }}
                       <p class="text-xs text-mist-400">{{ order.phone }} · {{ order.bundle_size }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                        :class="
+                          order.source === 'account'
+                            ? 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
+                            : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'
+                        "
+                      >
+                        {{ order.source === 'account' ? 'Account' : 'Guest' }}
+                      </span>
+                      <template v-if="order.user">
+                        <p class="mt-1 max-w-[180px] truncate text-xs font-medium text-mist-200" :title="order.user.name">
+                          {{ order.user.name || 'Unnamed user' }}
+                        </p>
+                        <p class="max-w-[180px] truncate text-xs text-mist-500" :title="order.user.email">
+                          {{ order.user.email || '—' }}
+                        </p>
+                      </template>
                     </td>
                     <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(order.amount_pesewas) }}</td>
                     <td class="px-4 py-3 font-semibold capitalize" :class="statusClass(order.status)">{{ order.status }}</td>
