@@ -38,7 +38,7 @@ function go(page) {
 <template>
   <nav
     v-if="total > 0"
-    class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-700/70 pt-4"
+    class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-dash-700/60 pt-4"
     aria-label="Pagination"
   >
     <p class="text-xs text-mist-400">
@@ -50,7 +50,7 @@ function go(page) {
     <div class="flex flex-wrap items-center gap-1.5">
       <button
         type="button"
-        class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-40"
+        class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="current <= 1"
         aria-label="Previous page"
         @click="go(current - 1)"
@@ -64,7 +64,7 @@ function go(page) {
           v-else
           type="button"
           class="num min-w-8 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors duration-150"
-          :class="item === current ? 'bg-sun-400 text-ink-950' : 'border border-ink-600 text-mist-200 hover:bg-ink-800'"
+          :class="item === current ? 'bg-sun-400 text-ink-950' : 'border border-dash-600 text-mist-200 hover:bg-dash-800'"
           :aria-current="item === current ? 'page' : undefined"
           :aria-label="`Page ${item}`"
           @click="go(item)"
@@ -75,7 +75,7 @@ function go(page) {
 
       <button
         type="button"
-        class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-40"
+        class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="current >= totalPages"
         aria-label="Next page"
         @click="go(current + 1)"

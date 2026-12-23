@@ -137,7 +137,8 @@
     @apply flex flex-col items-center gap-2 rounded-2xl border px-2 py-3 text-center transition-colors duration-150;
   }
 
-  .dash-shell .field {
+  .dash-shell .field,
+  .dash-scope .field {
     border-color: var(--color-dash-700);
     background-color: #0b1a30;
   }
