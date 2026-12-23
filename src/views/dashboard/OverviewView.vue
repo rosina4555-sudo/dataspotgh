@@ -16,6 +16,7 @@ const router = useRouter()
 const loading = ref(true)
 const error = ref('')
 const overview = ref(null)
+const availableNetworkIds = ref([])
 
 const firstName = computed(() => {
   const name = String(overview.value?.user?.name ?? '').trim()
@@ -35,6 +36,17 @@ const networkTiles = [
   { id: 'telecel', label: 'Telecel', logo: 'telecel', tile: 'border-[#4a2230] bg-[#2a1520] hover:border-red-400/70' },
   { id: 'mashup', label: 'MashUp', logo: 'mashup', tile: 'border-[#3d3d4a] bg-[#1b1c26] hover:border-sun-400/70' },
 ]
+
+const visibleNetworkTiles = computed(() =>
+  networkTiles.filter((network) => availableNetworkIds.value.includes(network.id)),
+)
+
+const networkGridClass = computed(() => {
+  const count = visibleNetworkTiles.value.length
+  if (count <= 2) return 'grid-cols-2'
+  if (count === 3) return 'grid-cols-3'
+  return 'grid-cols-4'
+})
 
 const quickActions = [
   {
@@ -90,7 +102,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    overview.value = await api.accountOverview(session.token)
+    const [overviewResult, bundlesResult] = await Promise.all([
+      api.accountOverview(session.token),
+      api.bundles(),
+    ])
+    overview.value = overviewResult
+    const ids = new Set((bundlesResult.bundles ?? []).map((bundle) => bundle.network))
+    availableNetworkIds.value = networkTiles.map((network) => network.id).filter((id) => ids.has(id))
   } catch (err) {
     if (err.status === 401) {
       clearSession()
@@ -231,11 +249,16 @@ onMounted(load)
         </div>
       </section>
 
-      <section class="dash-card dash-card-bar p-5">
+      <section v-if="visibleNetworkTiles.length > 0" class="dash-card dash-card-bar p-5">
         <h2 class="font-display text-lg font-bold text-white">Place New Order</h2>
-        <div class="mt-4 grid grid-cols-4 gap-2.5 sm:gap-3" role="group" aria-label="Choose a network to buy data">
+        <div
+          class="mt-4 grid gap-2.5 sm:gap-3"
+          :class="networkGridClass"
+          role="group"
+          aria-label="Choose a network to buy data"
+        >
           <RouterLink
-            v-for="network in networkTiles"
+            v-for="network in visibleNetworkTiles"
             :key="network.id"
             :to="{ name: 'dashboard-buy', query: { network: network.id } }"
             class="dash-tile"
