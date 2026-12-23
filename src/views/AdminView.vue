@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
+import ProfileView from '@/views/dashboard/ProfileView.vue'
 import { formatDateTime } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
@@ -74,6 +75,14 @@ const adminTabs = [
     subtitle: 'Provider catalogue packages available for bundle mapping.',
     tile: 'bg-[#103a2c] text-[#34d399]',
     paths: ['M4 7.5 12 4l8 3.5-8 3.5z', 'M4 12l8 3.5 8-3.5', 'M4 16.5 12 20l8-3.5'],
+  },
+  {
+    id: 'profile',
+    label: 'Profile',
+    title: 'Profile',
+    subtitle: 'Update your admin account details and change your password.',
+    tile: 'bg-[#17345c] text-[#60a5fa]',
+    paths: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
   },
 ]
 
@@ -272,6 +281,8 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       result = await api.adminOverview(session.token)
       data.value = { ...(data.value ?? {}), ...result }
       return
+    } else if (tab === 'profile') {
+      return
     } else if (tab === 'bundles') {
       result = await api.adminBundles(session.token, pageNumber, 10)
       data.value.bundles = result.bundles ?? []
@@ -307,9 +318,11 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       data.value.withdrawals = result.withdrawals ?? []
       withdrawalCounts.value = result.counts ?? withdrawalCounts.value
       withdrawalAmounts.value = result.amounts ?? {}
-    } else {
+    } else if (tab === 'packages') {
       result = await api.adminPackages(session.token, pageNumber, 10)
       data.value.packages = result.packages ?? []
+    } else {
+      return
     }
     pagination[tab] = result.pagination ?? null
     pages[tab] = result.pagination?.page ?? pageNumber
@@ -1933,6 +1946,10 @@ onMounted(load)
               :meta="pagination.packages"
               @change="(page) => goToPage('packages', page)"
             />
+          </div>
+
+          <div v-else-if="activeTab === 'profile'" class="mt-6">
+            <ProfileView />
           </div>
         </template>
       </main>
