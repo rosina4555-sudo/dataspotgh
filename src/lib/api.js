@@ -91,18 +91,22 @@ export const api = {
   accountChangePassword(token, payload) {
     return request('/api/account/password', { method: 'PATCH', body: payload, token })
   },
-  accountOrders(token, status = '') {
-    const query = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : ''
-    return request(`/api/account/orders${query}`, { token })
+  accountOrders(token, status = '', page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    if (status && status !== 'all') query.set('status', status)
+    return request(`/api/account/orders?${query}`, { token })
   },
   accountCreateOrder(token, payload) {
     return request('/api/account/orders', { method: 'POST', body: payload, token })
   },
-  accountTransactions(token) {
-    return request('/api/account/transactions', { token })
+  accountTransactions(token, page = 1, perPage = 10, source = 'all') {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    if (source && source !== 'all') query.set('source', source)
+    return request(`/api/account/transactions?${query}`, { token })
   },
-  accountWallet(token) {
-    return request('/api/account/wallet', { token })
+  accountWallet(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/account/wallet?${query}`, { token })
   },
   accountStartTopup(token, payload) {
     return request('/api/account/wallet/topups', { method: 'POST', body: payload, token })
@@ -116,6 +120,22 @@ export const api = {
 
   adminOverview(token) {
     return request('/api/admin/overview', { token })
+  },
+  adminBundles(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/bundles?${query}`, { token })
+  },
+  adminPackages(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/packages?${query}`, { token })
+  },
+  adminOrders(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/orders?${query}`, { token })
+  },
+  adminRefunds(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/refunds?${query}`, { token })
   },
   adminBulkVisibility(token, patch) {
     return request('/api/admin/bundles/visibility', { method: 'PATCH', body: patch, token })

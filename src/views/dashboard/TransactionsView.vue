@@ -1,6 +1,7 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
@@ -11,6 +12,8 @@ const loading = ref(true)
 const error = ref('')
 const transactions = ref([])
 const filter = ref('all')
+const page = ref(1)
+const pagination = ref(null)
 
 const filters = [
   { id: 'all', label: 'All' },
@@ -18,12 +21,7 @@ const filters = [
   { id: 'payment', label: 'Payments' },
 ]
 
-const filtered = computed(() => {
-  if (filter.value === 'all') return transactions.value
-  return transactions.value.filter((tx) => tx.source === filter.value)
-})
-
-async function load() {
+async function load(pageNumber = page.value) {
   const session = getSession()
   if (!session) {
     await router.replace('/login')
@@ -32,8 +30,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const result = await api.accountTransactions(session.token)
+    const result = await api.accountTransactions(session.token, pageNumber, 10, filter.value)
     transactions.value = result.transactions ?? []
+    pagination.value = result.pagination ?? null
+    page.value = result.pagination?.page ?? pageNumber
   } catch (err) {
     if (err.status === 401) {
       clearSession()
@@ -46,7 +46,16 @@ async function load() {
   }
 }
 
-onMounted(load)
+function goPage(nextPage) {
+  load(nextPage)
+}
+
+watch(filter, () => {
+  page.value = 1
+  load(1)
+})
+
+onMounted(() => load(1))
 </script>
 
 <template>
@@ -84,12 +93,12 @@ onMounted(load)
       </button>
     </div>
 
-    <div v-else-if="filtered.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center text-sm text-mist-300">
+    <div v-else-if="transactions.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center text-sm text-mist-300">
       No transactions to show yet.
     </div>
 
     <ul v-else class="divide-y divide-ink-700/70 overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/60">
-      <li v-for="tx in filtered" :key="tx.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+      <li v-for="tx in transactions" :key="tx.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div class="min-w-0">
           <p class="truncate text-sm font-semibold text-mist-50">{{ tx.title }}</p>
           <p class="mt-0.5 truncate text-xs text-mist-400">{{ tx.description }}</p>
@@ -111,5 +120,7 @@ onMounted(load)
         </div>
       </li>
     </ul>
+
+    <PaginationControls v-if="!loading && pagination" :meta="pagination" @change="goPage" />
   </div>
 </template>

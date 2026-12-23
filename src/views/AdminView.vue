@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
@@ -13,6 +14,10 @@ const actionError = ref('')
 const actionSuccess = ref('')
 const activeTab = ref('bundles')
 const data = ref(null)
+const listLoading = ref(false)
+const packageOptions = ref([])
+const pagination = reactive({ bundles: null, orders: null, refunds: null, packages: null })
+const pages = reactive({ bundles: 1, orders: 1, refunds: 1, packages: 1 })
 
 const adminTabs = [
   { id: 'bundles', label: 'Bundles & pricing' },
@@ -54,8 +59,9 @@ const adminInitials = computed(() => {
 })
 
 function selectAdminTab(id) {
-  activeTab.value = id
   mobileMenuOpen.value = false
+  activeTab.value = id
+  loadTab(id, 1)
 }
 
 const NETWORK_LABELS = {
@@ -65,21 +71,14 @@ const NETWORK_LABELS = {
   mashup: 'Mashup',
 }
 
-const networks = computed(() => {
-  const grouped = new Map()
-  for (const bundle of data.value?.bundles ?? []) {
-    const entry = grouped.get(bundle.network) ?? {
-      code: bundle.network,
-      label: NETWORK_LABELS[bundle.network] ?? bundle.network.toUpperCase(),
-      total: 0,
-      visible: 0,
-    }
-    entry.total++
-    if (bundle.active) entry.visible++
-    grouped.set(bundle.network, entry)
-  }
-  return [...grouped.values()]
-})
+const networks = computed(() =>
+  (data.value?.network_summary ?? []).map((row) => ({
+    code: row.network,
+    label: NETWORK_LABELS[row.network] ?? String(row.network).toUpperCase(),
+    total: Number(row.total ?? 0),
+    visible: Number(row.visible ?? 0),
+  })),
+)
 
 const edits = reactive({})
 const mapEdits = reactive({})
@@ -99,7 +98,7 @@ function ghs(minor) {
 
 function packagesFor(bundle) {
   const codes = networkCodes[bundle.network] ?? []
-  return (data.value?.packages ?? []).filter((p) => codes.includes(p.network_code))
+  return packageOptions.value.filter((p) => codes.includes(p.network_code))
 }
 
 function signOut() {
@@ -107,6 +106,78 @@ function signOut() {
   data.value = null
   mobileMenuOpen.value = false
   router.push('/login')
+}
+
+function populateBundleEdits(bundles) {
+  for (const bundle of bundles) {
+    edits[bundle.id] = {
+      price: (bundle.price_pesewas / 100).toFixed(2),
+      active: bundle.active,
+    }
+    mapEdits[bundle.id] = bundle.provider_package_id ?? ''
+  }
+}
+
+async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
+  const session = getSession()
+  if (!session || !data.value) return
+  listLoading.value = true
+  try {
+    let result
+    if (tab === 'bundles') {
+      result = await api.adminBundles(session.token, pageNumber, 10)
+      data.value.bundles = result.bundles ?? []
+      populateBundleEdits(data.value.bundles)
+    } else if (tab === 'orders') {
+      result = await api.adminOrders(session.token, pageNumber, 10)
+      data.value.orders = result.orders ?? []
+    } else if (tab === 'refunds') {
+      result = await api.adminRefunds(session.token, pageNumber, 10)
+      data.value.refunds = result.refunds ?? []
+    } else {
+      result = await api.adminPackages(session.token, pageNumber, 10)
+      data.value.packages = result.packages ?? []
+    }
+    pagination[tab] = result.pagination ?? null
+    pages[tab] = result.pagination?.page ?? pageNumber
+  } catch (error) {
+    if (error.status === 401) {
+      clearSession()
+      await router.replace('/login')
+    } else {
+      actionError.value = error.message
+    }
+  } finally {
+    listLoading.value = false
+  }
+}
+
+function goToPage(tab, nextPage) {
+  loadTab(tab, nextPage)
+}
+
+async function refreshAfterAction() {
+  const session = getSession()
+  if (!session) return
+  try {
+    const overview = await api.adminOverview(session.token)
+    data.value = {
+      ...(data.value ?? {}),
+      ...overview,
+      bundles: data.value?.bundles ?? [],
+      orders: data.value?.orders ?? [],
+      refunds: data.value?.refunds ?? [],
+      packages: data.value?.packages ?? [],
+    }
+    await loadTab(activeTab.value, pages[activeTab.value] || 1)
+  } catch (error) {
+    if (error.status === 401) {
+      clearSession()
+      await router.replace('/login')
+    } else {
+      actionError.value = error.message
+    }
+  }
 }
 
 async function load() {
@@ -119,14 +190,19 @@ async function load() {
   loading.value = true
   actionError.value = ''
   try {
-    data.value = await api.adminOverview(session.token)
-    for (const bundle of data.value.bundles) {
-      edits[bundle.id] = {
-        price: (bundle.price_pesewas / 100).toFixed(2),
-        active: bundle.active,
-      }
-      mapEdits[bundle.id] = bundle.provider_package_id ?? ''
+    const [overview, packages] = await Promise.all([
+      api.adminOverview(session.token),
+      api.adminPackages(session.token, 1, 100),
+    ])
+    packageOptions.value = packages.packages ?? []
+    data.value = {
+      ...overview,
+      bundles: [],
+      orders: [],
+      refunds: [],
+      packages: [],
     }
+    await loadTab(activeTab.value, 1)
   } catch (error) {
     if (error.status === 401) {
       clearSession()
@@ -151,7 +227,7 @@ async function setVisibility(active, network = '') {
     })
     const scope = network ? (NETWORK_LABELS[network] ?? network.toUpperCase()) : 'All networks'
     actionSuccess.value = `${scope}: ${result.updated} bundle${result.updated === 1 ? '' : 's'} now ${active ? 'visible' : 'hidden'}.`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
   } finally {
@@ -174,7 +250,7 @@ async function saveBundle(bundle) {
       active: Boolean(edit.active),
     })
     actionSuccess.value = `${bundle.id} saved.`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
   }
@@ -191,7 +267,7 @@ async function saveMapping(bundle) {
   try {
     await api.adminMapBundle(getSession().token, bundle.id, packageId)
     actionSuccess.value = `${bundle.id} mapped to package ${packageId}.`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
   }
@@ -203,7 +279,7 @@ async function retryOrder(ref) {
   try {
     await api.adminRetryOrder(getSession().token, ref)
     actionSuccess.value = `${ref} queued for fulfilment.`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
   }
@@ -218,7 +294,7 @@ async function initiateRefund(refund) {
     const result = await api.adminInitiateRefund(getSession().token, refund.order_ref)
     const state = result.refund?.status ?? 'processing'
     actionSuccess.value = `${refund.order_ref}: refund transfer started (${state}). Paystack status: ${result.refund?.gateway_status ?? state}.`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     if (error.status === 401) {
       signOut()
@@ -238,7 +314,7 @@ async function verifyRefund(refund) {
   try {
     const result = await api.adminVerifyRefund(getSession().token, refund.order_ref)
     actionSuccess.value = `${refund.order_ref}: Paystack refund status is ${result.refund?.gateway_status ?? result.refund?.status ?? 'unknown'} (${result.refund?.status ?? 'unknown'}).`
-    await load()
+    await refreshAfterAction()
   } catch (error) {
     if (error.status === 401) {
       signOut()
@@ -620,9 +696,21 @@ onMounted(load)
           </tbody>
         </table>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading bundles…</p>
+          <p v-else class="text-xs text-mist-400">
+            Showing {{ data.bundles.length }} of {{ pagination.bundles ? pagination.bundles.total : data.bundles.length }} bundles
+          </p>
+        </div>
+        <PaginationControls
+          v-if="pagination.bundles"
+          :meta="pagination.bundles"
+          @change="(page) => goToPage('bundles', page)"
+        />
       </div>
 
-      <div v-else-if="data && activeTab === 'orders'" class="mt-6 overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
+      <div v-else-if="data && activeTab === 'orders'" class="mt-6 space-y-3">
+        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
         <table class="w-full min-w-[900px] text-left text-sm">
           <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
             <tr>
@@ -673,6 +761,18 @@ onMounted(load)
             </tr>
           </tbody>
         </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading orders…</p>
+          <p v-else class="text-xs text-mist-400">
+            Showing {{ data.orders.length }} of {{ pagination.orders ? pagination.orders.total : data.orders.length }} orders
+          </p>
+        </div>
+        <PaginationControls
+          v-if="pagination.orders"
+          :meta="pagination.orders"
+          @change="(page) => goToPage('orders', page)"
+        />
       </div>
 
       <div v-else-if="data && activeTab === 'refunds'" class="mt-8 space-y-4">
@@ -788,9 +888,22 @@ onMounted(load)
             </div>
           </li>
         </ul>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading refunds…</p>
+          <p v-else class="text-xs text-mist-400">
+            Showing {{ data.refunds.length }} of {{ pagination.refunds ? pagination.refunds.total : data.refunds.length }} refunds
+          </p>
+        </div>
+        <PaginationControls
+          v-if="pagination.refunds"
+          :meta="pagination.refunds"
+          @change="(page) => goToPage('refunds', page)"
+        />
       </div>
 
-      <div v-else-if="data" class="mt-6 overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
+      <div v-else-if="data" class="mt-6 space-y-3">
+        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
         <table class="w-full min-w-[700px] text-left text-sm">
           <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
             <tr>
@@ -813,6 +926,18 @@ onMounted(load)
             </tr>
           </tbody>
         </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading packages…</p>
+          <p v-else class="text-xs text-mist-400">
+            Showing {{ data.packages.length }} of {{ pagination.packages ? pagination.packages.total : data.packages.length }} packages
+          </p>
+        </div>
+        <PaginationControls
+          v-if="pagination.packages"
+          :meta="pagination.packages"
+          @change="(page) => goToPage('packages', page)"
+        />
       </div>
         </main>
       </div>
