@@ -29,6 +29,7 @@ const router = createRouter({
       path: '/store/:slug',
       name: 'store',
       component: () => import('../views/StoreView.vue'),
+      meta: { bareLayout: true, title: 'Store' },
     },
     {
       path: '/dashboard',
