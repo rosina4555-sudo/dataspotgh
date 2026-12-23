@@ -30,6 +30,22 @@
   --color-net-airtel: #2f6da8;
   --color-net-telecel: #e11d2e;
   --color-net-mashup: #f4b400;
+
+  --color-dash-950: #081224;
+  --color-dash-900: #11213a;
+  --color-dash-850: #162a47;
+  --color-dash-800: #1c3355;
+  --color-dash-700: #27466c;
+  --color-dash-600: #34587f;
+
+  --color-aqua-200: #b9dcff;
+  --color-aqua-300: #7cc0ff;
+  --color-aqua-400: #4da3ff;
+  --color-aqua-500: #2f7fe8;
+  --color-aqua-600: #2364c4;
+
+  --color-grass-400: #22c55e;
+  --color-grass-500: #16a34a;
 }
 
 @layer base {
@@ -92,6 +108,38 @@
 
   .field-error {
     border-color: #ff7a7a;
+  }
+
+  .dash-shell {
+    background:
+      radial-gradient(1100px 520px at 85% -10%, rgb(47 127 232 / 0.16), transparent 60%),
+      radial-gradient(800px 420px at -10% 20%, rgb(124 192 255 / 0.08), transparent 60%),
+      var(--color-dash-950);
+  }
+
+  .dash-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    border: 1px solid color-mix(in srgb, var(--color-dash-700) 75%, transparent);
+    background-color: var(--color-dash-900);
+  }
+
+  .dash-card-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 4px;
+    background: linear-gradient(90deg, #ffd12e 0%, #ff8a3d 28%, #c247ff 62%, #3b82f6 100%);
+  }
+
+  .dash-tile {
+    @apply flex flex-col items-center gap-2 rounded-2xl border px-2 py-3 text-center transition-colors duration-150;
+  }
+
+  .dash-shell .field {
+    border-color: var(--color-dash-700);
+    background-color: #0b1a30;
   }
 }
 

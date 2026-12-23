@@ -67,7 +67,7 @@ onMounted(() => load(1))
           :key="item.id"
           type="button"
           class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-150"
-          :class="filter === item.id ? 'bg-sun-400 text-ink-950' : 'border border-ink-700 bg-ink-900/60 text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
+          :class="filter === item.id ? 'bg-sun-400 text-ink-950' : 'border border-dash-700 bg-dash-850/70 text-mist-300 hover:bg-dash-800 hover:text-white'"
           :aria-pressed="filter === item.id"
           @click="filter = item.id"
         >
@@ -78,11 +78,11 @@ onMounted(() => load(1))
     </div>
 
     <div v-if="loading" class="animate-pulse space-y-3" role="status" aria-label="Loading transactions">
-      <div v-for="n in 5" :key="n" class="h-16 rounded-2xl bg-ink-800"></div>
+      <div v-for="n in 5" :key="n" class="h-16 rounded-3xl bg-dash-900"></div>
       <span class="sr-only">Loading transactions…</span>
     </div>
 
-    <div v-else-if="error" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center" role="alert">
+    <div v-else-if="error" class="dash-card p-8 text-center" role="alert">
       <p class="text-sm text-red-300">{{ error }}</p>
       <button
         type="button"
@@ -93,11 +93,11 @@ onMounted(() => load(1))
       </button>
     </div>
 
-    <div v-else-if="transactions.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center text-sm text-mist-300">
+    <div v-else-if="transactions.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
       No transactions to show yet.
     </div>
 
-    <ul v-else class="divide-y divide-ink-700/70 overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/60">
+    <ul v-else class="dash-card dash-card-bar divide-y divide-dash-700/50 pt-1">
       <li v-for="tx in transactions" :key="tx.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div class="min-w-0">
           <p class="truncate text-sm font-semibold text-mist-50">{{ tx.title }}</p>

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
@@ -14,6 +14,7 @@ const POLL_LIMIT_MS = 60000
 const CONFIRMED_STATUSES = ['paid', 'processing', 'delivered']
 const FAILED_PAYMENT_STATUSES = ['failed', 'abandoned', 'mismatch']
 
+const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
 const error = ref('')
@@ -90,7 +91,11 @@ async function load() {
     bundles.value = bundleResult.bundles ?? []
     wallet.value = walletResult.wallet ?? { balance_pesewas: 0 }
     if (!form.phone) form.phone = session.user?.phone ?? ''
-    if (!availableNetworks.value.some((network) => network.id === activeNetwork.value) && availableNetworks.value.length > 0) {
+    const requested = String(route.query.network ?? '').toLowerCase()
+    if (requested && availableNetworks.value.some((network) => network.id === requested)) {
+      activeNetwork.value = requested
+      selectedId.value = null
+    } else if (!availableNetworks.value.some((network) => network.id === activeNetwork.value) && availableNetworks.value.length > 0) {
       activeNetwork.value = availableNetworks.value[0].id
     }
   } catch (err) {
@@ -407,15 +412,15 @@ onUnmounted(() => {
   <div>
     <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div v-for="n in 4" :key="n" class="h-20 rounded-2xl bg-ink-800"></div>
+        <div v-for="n in 4" :key="n" class="h-20 rounded-3xl bg-dash-900"></div>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div v-for="n in 6" :key="n" class="h-36 rounded-2xl bg-ink-800"></div>
+        <div v-for="n in 6" :key="n" class="h-36 rounded-3xl bg-dash-900"></div>
       </div>
       <span class="sr-only">Loading bundles…</span>
     </div>
 
-    <div v-else-if="error" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center" role="alert">
+    <div v-else-if="error" class="dash-card p-8 text-center" role="alert">
       <p class="text-sm text-red-300">{{ error }}</p>
       <button
         type="button"
@@ -427,13 +432,13 @@ onUnmounted(() => {
     </div>
 
     <div v-else class="space-y-6">
-      <section class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
+      <section class="dash-card p-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-display text-lg font-bold text-mist-50">Choose a network</h2>
             <p class="mt-1 text-sm text-mist-400">Buy a bundle with Mobile Money or your wallet.</p>
           </div>
-          <div class="rounded-xl border border-ink-700 bg-ink-950/50 px-4 py-2 text-sm">
+          <div class="rounded-xl border border-dash-700 bg-dash-950/50 px-4 py-2 text-sm">
             <span class="text-mist-400">Wallet: </span>
             <span class="num font-semibold text-mist-50">
               {{ formatCedis(wallet.balance_pesewas / 100) }}
@@ -466,7 +471,7 @@ onUnmounted(() => {
       </section>
 
       <section>
-        <div v-if="visibleBundles.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center text-sm text-mist-300">
+        <div v-if="visibleBundles.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
           No bundles are available on this network right now.
         </div>
         <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -539,7 +544,7 @@ onUnmounted(() => {
       <section
         v-if="selectedBundle"
         id="account-buy-panel"
-        class="rounded-2xl border border-sun-400/70 bg-ink-900/70 p-5 sm:p-6"
+        class="dash-card border-sun-400/60 p-5 sm:p-6"
         aria-label="Buy selected bundle"
       >
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
