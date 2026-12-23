@@ -74,6 +74,12 @@ export const api = {
   deliveryStats() {
     return request('/api/stats/delivery')
   },
+  store(slug) {
+    return request(`/api/stores/${encodeURIComponent(slug)}`)
+  },
+  storeCreateOrder(slug, payload) {
+    return request(`/api/stores/${encodeURIComponent(slug)}/orders`, { method: 'POST', body: payload })
+  },
 
   login(payload) {
     return request('/api/auth/login', { method: 'POST', body: payload })
@@ -119,6 +125,45 @@ export const api = {
   },
   accountVerifyTopup(token, ref) {
     return request(`/api/account/wallet/topups/${encodeURIComponent(ref)}/verify`, { method: 'POST', token })
+  },
+  accountBecomeAgent(token) {
+    return request('/api/account/become-agent', { method: 'POST', token })
+  },
+
+  agentOverview(token) {
+    return request('/api/agent/overview', { token })
+  },
+  agentUpdatePayout(token, payload) {
+    return request('/api/agent/payout', { method: 'PUT', body: payload, token })
+  },
+  agentStore(token) {
+    return request('/api/agent/store', { token })
+  },
+  agentSaveStore(token, payload) {
+    return request('/api/agent/store', { method: 'PUT', body: payload, token })
+  },
+  agentStoreBundles(token) {
+    return request('/api/agent/store/bundles', { token })
+  },
+  agentSaveStoreBundle(token, payload) {
+    return request('/api/agent/store/bundles', { method: 'POST', body: payload, token })
+  },
+  agentRemoveStoreBundle(token, bundleId) {
+    return request(`/api/agent/store/bundles/${encodeURIComponent(bundleId)}`, { method: 'DELETE', token })
+  },
+  agentWallet(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/agent/wallet?${query}`, { token })
+  },
+  agentWithdrawals(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/agent/withdrawals?${query}`, { token })
+  },
+  agentRequestWithdrawal(token, payload) {
+    return request('/api/agent/withdrawals', { method: 'POST', body: payload, token })
+  },
+  agentCancelWithdrawal(token, id) {
+    return request(`/api/agent/withdrawals/${encodeURIComponent(id)}/cancel`, { method: 'POST', token })
   },
 
   adminOverview(token) {
@@ -174,5 +219,29 @@ export const api = {
   },
   adminVerifyRefund(token, ref) {
     return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund/verify`, { method: 'POST', token })
+  },
+  adminAgents(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/agents?${query}`, { token })
+  },
+  adminStores(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/stores?${query}`, { token })
+  },
+  adminUpdateStore(token, id, payload) {
+    return request(`/api/admin/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, token })
+  },
+  adminWithdrawals(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/withdrawals?${query}`, { token })
+  },
+  adminProcessWithdrawal(token, id) {
+    return request(`/api/admin/withdrawals/${encodeURIComponent(id)}/process`, { method: 'POST', token })
+  },
+  adminVerifyWithdrawal(token, id) {
+    return request(`/api/admin/withdrawals/${encodeURIComponent(id)}/verify`, { method: 'POST', token })
+  },
+  adminRejectWithdrawal(token, id, payload = {}) {
+    return request(`/api/admin/withdrawals/${encodeURIComponent(id)}/reject`, { method: 'POST', body: payload, token })
   },
 }

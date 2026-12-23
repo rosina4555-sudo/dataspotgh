@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession, updateSessionUser } from '@/lib/auth'
 import { formatPhone, isValidPhone } from '@/lib/orders'
@@ -19,11 +19,36 @@ const passwordError = ref('')
 const passwordSuccess = ref('')
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const myRole = ref(getSession()?.user?.role ?? 'user')
+const agentUpgrading = ref(false)
+const agentError = ref('')
 
 function fillProfile(user) {
   profile.name = user?.name ?? ''
   profile.email = user?.email ?? ''
   profile.phone = user?.phone ?? ''
+  if (user?.role) myRole.value = user.role
+}
+
+async function becomeAgent() {
+  if (agentUpgrading.value) return
+  agentUpgrading.value = true
+  agentError.value = ''
+  try {
+    const result = await api.accountBecomeAgent(getSession().token)
+    updateSessionUser(result.user)
+    myRole.value = result.user.role
+    await router.push({ name: 'dashboard-agent-store' })
+  } catch (err) {
+    if (err.status === 401) {
+      clearSession()
+      await router.replace('/login')
+      return
+    }
+    agentError.value = err.message
+  } finally {
+    agentUpgrading.value = false
+  }
 }
 
 onMounted(async () => {
@@ -109,6 +134,47 @@ async function savePassword() {
 
 <template>
   <div class="space-y-6">
+    <section v-if="myRole === 'agent'" class="dash-card dash-card-bar flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+      <div>
+        <p class="text-[11px] font-semibold tracking-[0.16em] text-mint-400 uppercase">Agent account</p>
+        <h2 class="mt-1 font-display text-lg font-bold text-white">Your store is ready</h2>
+        <p class="mt-1 text-sm text-mist-400">Set your bundle prices and manage your earnings.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <RouterLink
+          :to="{ name: 'dashboard-agent-store' }"
+          class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+        >
+          Open my store
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'dashboard-agent-earnings' }"
+          class="rounded-xl border border-dash-600 px-4 py-2.5 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
+        >
+          Earnings
+        </RouterLink>
+      </div>
+    </section>
+
+    <section v-else-if="myRole === 'user'" class="dash-card dash-card-bar p-5 sm:p-6">
+      <p class="text-[11px] font-semibold tracking-[0.16em] text-sun-400 uppercase">Become an agent</p>
+      <h2 class="mt-1 font-display text-lg font-bold text-white">Sell data with your own storefront</h2>
+      <p class="mt-1 text-sm text-mist-400">
+        Create a store, set your prices above the base price and earn the profit on every sale. No approval needed.
+      </p>
+      <p v-if="agentError" class="mt-3 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
+        {{ agentError }}
+      </p>
+      <button
+        type="button"
+        class="mt-4 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+        :disabled="agentUpgrading"
+        @click="becomeAgent"
+      >
+        {{ agentUpgrading ? 'Upgrading…' : 'Become an agent' }}
+      </button>
+    </section>
+
     <section class="dash-card dash-card-bar p-5 sm:p-6">
       <h2 class="font-display text-lg font-bold text-white">Profile details</h2>
       <p class="mt-1 text-sm text-mist-400">Used for your account and prefilled when you buy data.</p>

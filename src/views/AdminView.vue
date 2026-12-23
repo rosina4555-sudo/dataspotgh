@@ -36,6 +36,22 @@ const adminTabs = [
     paths: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
   },
   {
+    id: 'stores',
+    label: 'Agents & stores',
+    title: 'Agents & stores',
+    subtitle: 'View agent accounts, storefronts, pricing activity and store sales.',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M4 9.5 5.5 5h13L20 9.5', 'M4 9.5h16V20H4z', 'M9 20v-5h6v5'],
+  },
+  {
+    id: 'withdrawals',
+    label: 'Withdrawals',
+    title: 'Agent withdrawals',
+    subtitle: 'Check payout profiles, send Paystack transfers and track the real status.',
+    tile: 'bg-[#103a2c] text-[#34d399]',
+    paths: ['M3 7h18v12H3z', 'M3 10.5h18', 'M16 14.5h2.5'],
+  },
+  {
     id: 'refunds',
     label: 'Refunds',
     title: 'Refunds',
@@ -64,8 +80,12 @@ const activeTab = ref(initialTab)
 const data = ref(null)
 const listLoading = ref(false)
 const packageOptions = ref([])
-const pagination = reactive({ bundles: null, orders: null, users: null, refunds: null, packages: null })
-const pages = reactive({ bundles: 1, orders: 1, users: 1, refunds: 1, packages: 1 })
+const pagination = reactive({ bundles: null, orders: null, users: null, refunds: null, packages: null, stores: null, withdrawals: null })
+const pages = reactive({ bundles: 1, orders: 1, users: 1, refunds: 1, packages: 1, stores: 1, withdrawals: 1 })
+const withdrawalCounts = ref({ pending: 0, processing: 0, success: 0, failed: 0, rejected: 0, cancelled: 0 })
+const withdrawalAmounts = ref({})
+const storeActionLoading = ref('')
+const withdrawalActionLoading = ref('')
 const userFilters = reactive({ search: '', role: 'all', status: 'all' })
 const userCounts = ref({ total: 0, active: 0, suspended: 0, admins: 0 })
 const userActionLoading = ref('')
@@ -86,6 +106,19 @@ const REFUND_STATUS = {
 
 function refundStatusInfo(status) {
   return REFUND_STATUS[status] ?? REFUND_STATUS.queued
+}
+
+const WITHDRAWAL_STATUS = {
+  pending: { label: 'Pending', pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' },
+  processing: { label: 'Processing', pillClass: 'bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/40' },
+  success: { label: 'Paid', pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' },
+  failed: { label: 'Failed', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' },
+  rejected: { label: 'Rejected', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' },
+  cancelled: { label: 'Cancelled', pillClass: 'bg-dash-800 text-mist-300 ring-1 ring-dash-600' },
+}
+
+function withdrawalStatusInfo(status) {
+  return WITHDRAWAL_STATUS[status] ?? WITHDRAWAL_STATUS.pending
 }
 
 function refundMethodClass(refund) {
@@ -203,6 +236,21 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       })
       data.value.users = result.users ?? []
       userCounts.value = result.counts ?? userCounts.value
+    } else if (tab === 'stores') {
+      const [storesResult, agentsResult] = await Promise.all([
+        api.adminStores(session.token, pageNumber, 10),
+        api.adminAgents(session.token, 1, 100),
+      ])
+      data.value.stores = storesResult.stores ?? []
+      data.value.agents = agentsResult.agents ?? []
+      pagination.stores = storesResult.pagination ?? null
+      pages.stores = storesResult.pagination?.page ?? pageNumber
+      return
+    } else if (tab === 'withdrawals') {
+      result = await api.adminWithdrawals(session.token, pageNumber, 10)
+      data.value.withdrawals = result.withdrawals ?? []
+      withdrawalCounts.value = result.counts ?? withdrawalCounts.value
+      withdrawalAmounts.value = result.amounts ?? {}
     } else {
       result = await api.adminPackages(session.token, pageNumber, 10)
       data.value.packages = result.packages ?? []
@@ -238,6 +286,9 @@ async function refreshAfterAction() {
       users: data.value?.users ?? [],
       refunds: data.value?.refunds ?? [],
       packages: data.value?.packages ?? [],
+      stores: data.value?.stores ?? [],
+      agents: data.value?.agents ?? [],
+      withdrawals: data.value?.withdrawals ?? [],
     }
     await loadTab(activeTab.value, pages[activeTab.value] || 1)
   } catch (error) {
@@ -272,6 +323,9 @@ async function load() {
       users: [],
       refunds: [],
       packages: [],
+      stores: [],
+      agents: [],
+      withdrawals: [],
     }
     await loadTab(activeTab.value, 1)
   } catch (error) {
@@ -394,6 +448,91 @@ async function verifyRefund(refund) {
     actionError.value = error.message
   } finally {
     refundActionLoading.value = ''
+  }
+}
+
+async function setStoreStatus(store, status) {
+  if (storeActionLoading.value) return
+  storeActionLoading.value = `${store.id}:${status}`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminUpdateStore(getSession().token, store.id, { status })
+    actionSuccess.value = `${store.name}: store ${result.store?.status ?? status}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    storeActionLoading.value = ''
+  }
+}
+
+async function processWithdrawal(item) {
+  if (withdrawalActionLoading.value) return
+  withdrawalActionLoading.value = `${item.id}:process`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminProcessWithdrawal(getSession().token, item.id)
+    const row = result.withdrawal
+    actionSuccess.value = `${item.requestRef}: transfer sent (${row?.status ?? 'processing'}). Paystack status: ${row?.gatewayStatus ?? row?.status ?? 'unknown'}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+    await loadTab(activeTab.value, pages[activeTab.value] || 1)
+  } finally {
+    withdrawalActionLoading.value = ''
+  }
+}
+
+async function verifyWithdrawal(item) {
+  if (withdrawalActionLoading.value) return
+  withdrawalActionLoading.value = `${item.id}:verify`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminVerifyWithdrawal(getSession().token, item.id)
+    const row = result.withdrawal
+    actionSuccess.value = `${item.requestRef}: Paystack status is ${row?.gatewayStatus ?? row?.status ?? 'unknown'} (${row?.status ?? 'unknown'}).`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    withdrawalActionLoading.value = ''
+  }
+}
+
+async function rejectWithdrawal(item) {
+  if (withdrawalActionLoading.value) return
+  const ok = window.confirm(`Reject withdrawal ${item.requestRef} and return GHS ${ghs(item.amountPesewas)} to ${item.agentName}?`)
+  if (!ok) return
+  withdrawalActionLoading.value = `${item.id}:reject`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminRejectWithdrawal(getSession().token, item.id, { reason: 'Rejected by admin' })
+    actionSuccess.value = `${item.requestRef}: rejected (${result.withdrawal?.status ?? 'rejected'}). Funds returned to agent wallet.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    withdrawalActionLoading.value = ''
   }
 }
 
@@ -910,14 +1049,24 @@ onMounted(load)
                       <span
                         class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
                         :class="
-                          order.source === 'account'
-                            ? 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
-                            : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'
+                          order.source === 'store'
+                            ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40'
+                            : order.source === 'account'
+                              ? 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
+                              : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'
                         "
                       >
-                        {{ order.source === 'account' ? 'Account' : 'Guest' }}
+                        {{ order.source === 'store' ? 'Store' : order.source === 'account' ? 'Account' : 'Guest' }}
                       </span>
-                      <template v-if="order.user">
+                      <template v-if="order.store">
+                        <p class="mt-1 max-w-[180px] truncate text-xs font-medium text-mist-200" :title="order.store.name">
+                          {{ order.store.name || 'Store' }}
+                        </p>
+                        <p class="max-w-[180px] truncate text-xs text-mist-500" :title="order.store.agent?.email">
+                          {{ order.store.agent?.name || 'Agent' }}
+                        </p>
+                      </template>
+                      <template v-else-if="order.user">
                         <p class="mt-1 max-w-[180px] truncate text-xs font-medium text-mist-200" :title="order.user.name">
                           {{ order.user.name || 'Unnamed user' }}
                         </p>
@@ -926,7 +1075,12 @@ onMounted(load)
                         </p>
                       </template>
                     </td>
-                    <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(order.amount_pesewas) }}</td>
+                    <td class="num px-4 py-3 text-mist-200">
+                      GHS {{ ghs(order.amount_pesewas) }}
+                      <p v-if="order.agent_profit_pesewas !== null && order.agent_profit_pesewas !== undefined" class="text-xs text-mist-500">
+                        Profit GHS {{ ghs(order.agent_profit_pesewas) }} · Base GHS {{ ghs(order.base_price_pesewas) }}
+                      </p>
+                    </td>
                     <td class="px-4 py-3 font-semibold capitalize" :class="statusClass(order.status)">{{ order.status }}</td>
                     <td class="px-4 py-3 text-mist-300">
                       {{ order.fulfilment_status }} ({{ order.fulfilment_attempts }})
@@ -999,6 +1153,7 @@ onMounted(load)
                 <select v-model="userFilters.role" class="field" aria-label="Filter by role">
                   <option value="all">All roles</option>
                   <option value="user">Users</option>
+                  <option value="agent">Agents</option>
                   <option value="admin">Admins</option>
                 </select>
                 <select v-model="userFilters.status" class="field" aria-label="Filter by status">
@@ -1057,9 +1212,9 @@ onMounted(load)
                     <td class="px-4 py-3">
                       <span
                         class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                        :class="user.role === 'admin' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'"
+                        :class="user.role === 'admin' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : user.role === 'agent' ? 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'"
                       >
-                        {{ user.role === 'admin' ? 'Admin' : 'User' }}
+                        {{ user.role === 'admin' ? 'Admin' : user.role === 'agent' ? 'Agent' : 'User' }}
                       </span>
                     </td>
                     <td class="px-4 py-3">
@@ -1259,6 +1414,298 @@ onMounted(load)
             />
           </div>
 
+          <div v-else-if="activeTab === 'stores'" class="mt-6 space-y-4">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Agents</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.agents_total || 0 }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Active stores</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.active_stores || 0 }} / {{ data.stats.stores_total || 0 }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Store orders</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.store_orders || 0 }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Open withdrawals</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">
+                  {{ (data.stats.pending_withdrawals || 0) + (data.stats.processing_withdrawals || 0) }}
+                </p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.failed_withdrawals || 0 }} failed</p>
+              </div>
+            </div>
+
+            <section class="dash-card overflow-x-auto">
+              <div class="border-b border-dash-700/70 px-5 py-4">
+                <h2 class="font-display text-lg font-bold text-white">Stores</h2>
+                <p class="mt-1 text-sm text-mist-400">Suspend a store to hide it from customers. Agent store links open on the public site.</p>
+              </div>
+              <table class="w-full min-w-[1100px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Store</th>
+                    <th class="px-4 py-3 font-semibold">Agent</th>
+                    <th class="px-4 py-3 font-semibold">Bundles</th>
+                    <th class="px-4 py-3 font-semibold">Orders</th>
+                    <th class="px-4 py-3 font-semibold">Revenue</th>
+                    <th class="px-4 py-3 font-semibold">Profit</th>
+                    <th class="px-4 py-3 font-semibold">Agent balance</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-if="!listLoading && data.stores.length === 0">
+                    <td colspan="9" class="px-4 py-10 text-center text-sm text-mist-400">No stores yet.</td>
+                  </tr>
+                  <tr v-for="store in data.stores" :key="store.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-white">{{ store.name }}</p>
+                      <a :href="store.url" target="_blank" rel="noopener" class="text-xs text-sun-400 hover:text-sun-300">/store/{{ store.slug }}</a>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-mist-200">
+                      <p class="text-sm font-medium text-mist-100">{{ store.agentName }}</p>
+                      <p class="text-mist-400">{{ store.agentEmail }}</p>
+                      <p class="num text-mist-500">{{ store.agentPhone }}</p>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-200">{{ store.bundlesTotal }}</td>
+                    <td class="num px-4 py-3 text-mist-200">{{ store.ordersTotal }}</td>
+                    <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(store.revenuePesewas) }}</td>
+                    <td class="num px-4 py-3 text-mint-400">GHS {{ ghs(store.profitPesewas) }}</td>
+                    <td class="num px-4 py-3" :class="store.agentBalancePesewas < 0 ? 'text-red-300' : 'text-mist-200'">
+                      GHS {{ ghs(store.agentBalancePesewas) }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                        :class="{
+                          'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40': store.status === 'active',
+                          'bg-dash-800 text-mist-300 ring-1 ring-dash-600': store.status === 'inactive',
+                          'bg-red-400/15 text-red-300 ring-1 ring-red-400/40': store.status === 'suspended',
+                        }"
+                      >
+                        {{ store.status }}
+                      </span>
+                      <p v-if="store.suspendedReason" class="mt-1 max-w-[160px] truncate text-xs text-red-300" :title="store.suspendedReason">{{ store.suspendedReason }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button
+                        v-if="store.status === 'suspended'"
+                        type="button"
+                        class="rounded-lg border border-mint-400/40 px-3 py-1.5 text-xs font-semibold text-mint-400 hover:bg-mint-400/10 disabled:opacity-60"
+                        :disabled="Boolean(storeActionLoading)"
+                        @click="setStoreStatus(store, 'active')"
+                      >
+                        {{ storeActionLoading === `${store.id}:active` ? 'Restoring…' : 'Restore' }}
+                      </button>
+                      <button
+                        v-else
+                        type="button"
+                        class="rounded-lg border border-red-400/40 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-400/10 disabled:opacity-60"
+                        :disabled="Boolean(storeActionLoading)"
+                        @click="setStoreStatus(store, 'suspended')"
+                      >
+                        {{ storeActionLoading === `${store.id}:suspended` ? 'Suspending…' : 'Suspend' }}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading stores…</p>
+              <p v-else class="text-xs text-mist-400">
+                Showing {{ data.stores.length }} of {{ pagination.stores ? pagination.stores.total : data.stores.length }} stores
+              </p>
+            </div>
+            <PaginationControls
+              v-if="pagination.stores"
+              :meta="pagination.stores"
+              @change="(page) => goToPage('stores', page)"
+            />
+
+            <section class="dash-card overflow-x-auto">
+              <div class="border-b border-dash-700/70 px-5 py-4">
+                <h2 class="font-display text-lg font-bold text-white">Agents</h2>
+                <p class="mt-1 text-sm text-mist-400">Payout profile each agent saved for withdrawals.</p>
+              </div>
+              <table class="w-full min-w-[1000px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Agent</th>
+                    <th class="px-4 py-3 font-semibold">Payout profile</th>
+                    <th class="px-4 py-3 font-semibold">Store</th>
+                    <th class="px-4 py-3 font-semibold">Orders</th>
+                    <th class="px-4 py-3 font-semibold">Revenue</th>
+                    <th class="px-4 py-3 font-semibold">Profit</th>
+                    <th class="px-4 py-3 font-semibold">Balance</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-if="!listLoading && data.agents.length === 0">
+                    <td colspan="7" class="px-4 py-10 text-center text-sm text-mist-400">No agents yet.</td>
+                  </tr>
+                  <tr v-for="agent in data.agents" :key="agent.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="px-4 py-3 text-xs text-mist-200">
+                      <p class="text-sm font-medium text-mist-100">{{ agent.name }}</p>
+                      <p class="text-mist-400">{{ agent.email }}</p>
+                      <p class="num text-mist-500">{{ agent.phone }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-mist-200">
+                      <template v-if="agent.payoutPhone">
+                        <p class="font-medium text-mist-100">{{ agent.payoutName }}</p>
+                        <p class="num">{{ agent.payoutPhone }} · {{ agent.payoutNetworkLabel }}</p>
+                      </template>
+                      <span v-else class="text-mist-500">Not set</span>
+                    </td>
+                    <td class="px-4 py-3 text-xs">
+                      <template v-if="agent.store">
+                        <p class="text-mist-200">{{ agent.store.name }}</p>
+                        <p class="text-mist-500">{{ agent.store.status }}</p>
+                      </template>
+                      <span v-else class="text-mist-500">No store</span>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-200">{{ agent.ordersTotal }}</td>
+                    <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(agent.revenuePesewas) }}</td>
+                    <td class="num px-4 py-3 text-mint-400">GHS {{ ghs(agent.profitPesewas) }}</td>
+                    <td class="num px-4 py-3" :class="agent.balancePesewas < 0 ? 'text-red-300' : 'text-mist-200'">GHS {{ ghs(agent.balancePesewas) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+
+          <div v-else-if="activeTab === 'withdrawals'" class="mt-6 space-y-4">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Pending</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ withdrawalCounts.pending || 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">GHS {{ ghs(withdrawalAmounts.pending) }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Processing</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-sky-300">{{ withdrawalCounts.processing || 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">GHS {{ ghs(withdrawalAmounts.processing) }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Paid</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-mint-400">{{ withdrawalCounts.success || 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">GHS {{ ghs(withdrawalAmounts.success) }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Failed / rejected</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-red-300">
+                  {{ (withdrawalCounts.failed || 0) + (withdrawalCounts.rejected || 0) }}
+                </p>
+                <p class="num mt-1 text-xs text-mist-400">Check failure reasons before retry</p>
+              </div>
+            </div>
+
+            <section class="dash-card p-5">
+              <h2 class="font-display text-lg font-bold text-white">Agent withdrawals</h2>
+              <p class="mt-1 text-sm text-mist-300">
+                Check the registered name and number against the agent before sending. Send transfer uses Paystack Transfer API. Verify asks Paystack for the real status. Reject returns held funds to the agent wallet.
+              </p>
+            </section>
+
+            <div v-if="!data.withdrawals || data.withdrawals.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
+              No withdrawal requests yet.
+            </div>
+            <div v-else class="space-y-3">
+              <div class="dash-card overflow-x-auto">
+                <table class="w-full min-w-[1180px] text-left text-sm">
+                  <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Reference</th>
+                      <th class="px-4 py-3 font-semibold">Agent</th>
+                      <th class="px-4 py-3 font-semibold">Amount</th>
+                      <th class="px-4 py-3 font-semibold">Payout profile</th>
+                      <th class="px-4 py-3 font-semibold">Status</th>
+                      <th class="px-4 py-3 font-semibold">Paystack</th>
+                      <th class="px-4 py-3 font-semibold">Requested</th>
+                      <th class="px-4 py-3 font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-dash-700/50">
+                    <tr v-for="item in data.withdrawals" :key="item.id" class="transition-colors hover:bg-dash-850/40">
+                      <td class="num px-4 py-3 font-semibold text-white">
+                        {{ item.requestRef }}
+                        <p class="text-xs font-normal text-mist-500">{{ formatDateTime(item.createdAt) }}</p>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-mist-200">
+                        <p class="text-sm font-medium text-mist-100">{{ item.agentName }}</p>
+                        <p class="text-mist-400">{{ item.agentEmail }}</p>
+                      </td>
+                      <td class="num px-4 py-3 font-semibold text-mist-100">GHS {{ ghs(item.amountPesewas) }}</td>
+                      <td class="px-4 py-3 text-xs text-mist-200">
+                        <p class="font-medium text-mist-100">{{ item.payoutName }}</p>
+                        <p class="num">{{ item.payoutPhone }}</p>
+                        <p>{{ item.payoutNetworkLabel }} ({{ item.payoutProvider }})</p>
+                      </td>
+                      <td class="px-4 py-3">
+                        <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap" :class="withdrawalStatusInfo(item.status).pillClass">
+                          {{ withdrawalStatusInfo(item.status).label }}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-mist-300">
+                        <p>{{ item.gatewayStatus || '—' }}</p>
+                        <p v-if="item.reference" class="num text-mist-500">{{ item.reference }}</p>
+                        <p v-if="item.failureReason" class="max-w-[200px] truncate text-red-300" :title="item.failureReason">{{ item.failureReason }}</p>
+                        <p v-if="item.attempts" class="text-mist-500">Attempts: {{ item.attempts }}</p>
+                      </td>
+                      <td class="px-4 py-3 text-xs text-mist-400">{{ formatDateTime(item.createdAt) }}</td>
+                      <td class="px-4 py-3">
+                        <div class="flex flex-wrap gap-2">
+                          <button
+                            v-if="item.canProcess"
+                            type="button"
+                            class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                            :disabled="Boolean(withdrawalActionLoading)"
+                            @click="processWithdrawal(item)"
+                          >
+                            {{ withdrawalActionLoading === `${item.id}:process` ? 'Sending…' : item.status === 'failed' ? 'Retry transfer' : 'Send transfer' }}
+                          </button>
+                          <button
+                            v-if="item.canVerify"
+                            type="button"
+                            class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-dash-800 disabled:opacity-60"
+                            :disabled="Boolean(withdrawalActionLoading)"
+                            @click="verifyWithdrawal(item)"
+                          >
+                            {{ withdrawalActionLoading === `${item.id}:verify` ? 'Checking…' : 'Verify' }}
+                          </button>
+                          <button
+                            v-if="item.canReject"
+                            type="button"
+                            class="rounded-lg border border-red-400/40 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-400/10 disabled:opacity-60"
+                            :disabled="Boolean(withdrawalActionLoading)"
+                            @click="rejectWithdrawal(item)"
+                          >
+                            {{ withdrawalActionLoading === `${item.id}:reject` ? 'Rejecting…' : 'Reject' }}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading withdrawals…</p>
+                <p v-else class="text-xs text-mist-400">
+                  Showing {{ data.withdrawals.length }} of {{ pagination.withdrawals ? pagination.withdrawals.total : data.withdrawals.length }} withdrawals
+                </p>
+              </div>
+              <PaginationControls
+                v-if="pagination.withdrawals"
+                :meta="pagination.withdrawals"
+                @change="(page) => goToPage('withdrawals', page)"
+              />
+            </div>
+          </div>
+
           <div v-else-if="activeTab === 'packages'" class="mt-6 space-y-4">
             <div class="dash-card overflow-x-auto">
               <table class="w-full min-w-[700px] text-left text-sm">
@@ -1411,7 +1858,7 @@ onMounted(load)
           <div class="flex items-start justify-between gap-4">
             <div>
               <h2 id="edit-user-title" class="font-display text-xl font-bold text-white">Edit user</h2>
-              <p class="mt-1 text-xs text-mist-400">Account #{{ editingUser.id }} · {{ editingUser.role === 'admin' ? 'Admin' : 'User' }}</p>
+              <p class="mt-1 text-xs text-mist-400">Account #{{ editingUser.id }} · {{ editingUser.role === 'admin' ? 'Admin' : editingUser.role === 'agent' ? 'Agent' : 'User' }}</p>
             </div>
             <button
               type="button"
