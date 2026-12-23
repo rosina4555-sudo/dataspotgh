@@ -22,12 +22,42 @@ const initials = computed(() => {
 })
 
 const nav = [
-  { name: 'dashboard', label: 'Overview', icon: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z' },
-  { name: 'dashboard-buy', label: 'Buy data', icon: 'M13 2L4 14h6l-1 8 9-12h-6l1-8z' },
-  { name: 'dashboard-orders', label: 'Orders', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6' },
-  { name: 'dashboard-transactions', label: 'Transactions', icon: 'M4 8h14l-3-3M20 16H6l3 3' },
-  { name: 'dashboard-wallet', label: 'Wallet', icon: 'M3 7h18v12H3zM3 10h18M16 14h2' },
-  { name: 'dashboard-profile', label: 'Profile', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0' },
+  {
+    name: 'dashboard',
+    label: 'Overview',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z'],
+  },
+  {
+    name: 'dashboard-buy',
+    label: 'Buy data',
+    tile: 'bg-[#ffcb05] text-ink-950',
+    paths: ['M13 2 4 14h6l-1 8 9-12h-6z'],
+  },
+  {
+    name: 'dashboard-orders',
+    label: 'Orders',
+    tile: 'bg-[#17345c] text-[#4da3ff]',
+    paths: ['M12 3 4 7.5v9L12 21l8-4.5v-9z', 'M4 7.5 12 12l8-4.5', 'M12 12v9'],
+  },
+  {
+    name: 'dashboard-transactions',
+    label: 'Transactions',
+    tile: 'bg-[#2c1f5c] text-[#a78bfa]',
+    paths: ['M4 8h14l-3-3', 'M20 16H6l3 3'],
+  },
+  {
+    name: 'dashboard-wallet',
+    label: 'Wallet',
+    tile: 'bg-[#103a2c] text-[#34d399]',
+    paths: ['M3 7h18v12H3z', 'M3 10.5h18', 'M16 14.5h2.5'],
+  },
+  {
+    name: 'dashboard-profile',
+    label: 'Profile',
+    tile: 'bg-[#17345c] text-[#60a5fa]',
+    paths: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
+  },
 ]
 
 watch(
@@ -53,145 +83,232 @@ function signOut() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-ink-950 text-mist-100">
-    <header class="sticky top-0 z-30 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur-md lg:hidden">
-      <div class="page-wrap flex h-16 items-center justify-between gap-3">
-        <RouterLink to="/dashboard" class="flex items-center gap-2" aria-label="Dashboard home">
+  <div class="dash-shell min-h-screen text-mist-100">
+    <header class="sticky top-0 z-30 border-b border-dash-700/60 bg-dash-950/90 backdrop-blur-md lg:hidden">
+      <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+        <RouterLink to="/" class="flex items-center gap-2" aria-label="DataSpot GH home">
           <BrandLogo />
         </RouterLink>
-        <div class="flex items-center gap-2">
-          <span class="hidden text-xs text-mist-400 sm:inline">{{ user.name }}</span>
+        <div class="flex items-center gap-2.5">
+          <RouterLink
+            :to="{ name: 'dashboard-wallet' }"
+            class="grid size-10 place-items-center rounded-xl bg-dash-800/70 text-mist-200 transition-colors duration-150 hover:bg-dash-800 hover:text-white"
+            aria-label="Wallet"
+          >
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7h18v12H3z" />
+              <path d="M3 10.5h18" />
+              <path d="M16 14.5h2.5" />
+            </svg>
+          </RouterLink>
           <button
             type="button"
-            class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
+            class="grid size-10 place-items-center rounded-xl bg-sun-400 text-ink-950 transition-colors duration-150 hover:bg-sun-300"
             aria-controls="dashboard-sidebar"
             :aria-expanded="drawerOpen"
             aria-label="Open dashboard menu"
             @click="drawerOpen = true"
           >
-            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
             </svg>
-            Menu
           </button>
         </div>
       </div>
     </header>
 
-    <div class="page-wrap py-6 md:py-10">
-      <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-        <aside
-          class="sticky top-6 hidden rounded-2xl border border-ink-700 bg-ink-900/70 p-4 lg:block"
-          aria-label="Dashboard navigation"
+    <div class="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 sm:px-6 lg:grid lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-7 lg:px-8 lg:pt-7 lg:pb-10">
+      <aside
+        class="sticky top-7 hidden max-h-[calc(100vh-3.5rem)] flex-col overflow-y-auto rounded-[28px] border border-dash-700/70 bg-dash-900 p-4 lg:flex"
+        aria-label="Dashboard navigation"
+      >
+        <RouterLink to="/" class="flex items-center gap-2 px-1.5 py-1" aria-label="DataSpot GH home">
+          <BrandLogo />
+        </RouterLink>
+
+        <RouterLink
+          :to="{ name: 'dashboard-profile' }"
+          class="mt-4 flex items-center gap-3 rounded-2xl border border-dash-700/70 bg-dash-850/70 p-3 transition-colors duration-150 hover:border-aqua-500/50"
         >
-          <RouterLink to="/dashboard" class="mb-4 flex items-center gap-2" aria-label="Dashboard home">
-            <BrandLogo />
-          </RouterLink>
-
-          <div class="flex items-center gap-3 rounded-xl bg-ink-850 px-3 py-3">
-            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
-              {{ initials }}
-            </span>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-semibold text-mist-50">{{ user.name }}</p>
-              <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
-            </div>
+          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-aqua-500/20 font-display text-sm font-bold text-aqua-200">
+            {{ initials }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-white">{{ user.name }}</p>
+            <p class="truncate text-xs text-mist-400">View profile</p>
           </div>
+          <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </RouterLink>
 
-          <nav class="mt-4 space-y-1">
-            <RouterLink
-              v-for="item in nav"
-              :key="item.name"
-              :to="{ name: item.name }"
-              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-150"
-              :class="route.name === item.name ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
-            >
-              <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path :d="item.icon" />
-              </svg>
-              {{ item.label }}
-            </RouterLink>
-          </nav>
-
-          <button
-            type="button"
-            class="mt-4 w-full rounded-xl border border-ink-600 px-3 py-2.5 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-            @click="signOut"
+        <p class="mt-5 px-2 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Account</p>
+        <nav class="mt-2 space-y-1">
+          <RouterLink
+            v-for="item in nav"
+            :key="item.name"
+            :to="{ name: item.name }"
+            class="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold transition-colors duration-150"
+            :class="route.name === item.name ? 'bg-dash-800/80 text-white' : 'text-mist-200 hover:bg-dash-850 hover:text-white'"
+            :aria-current="route.name === item.name ? 'page' : undefined"
           >
-            Sign out
-          </button>
-        </aside>
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl" :class="item.tile">
+              <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path v-for="(d, index) in item.paths" :key="index" :d="d" />
+              </svg>
+            </span>
+            <span class="flex-1">{{ item.label }}</span>
+            <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </RouterLink>
+        </nav>
 
-        <div class="min-w-0">
-          <div class="mb-5">
-            <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase lg:hidden">My account</p>
-            <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-mist-50 lg:text-3xl">{{ pageTitle }}</h1>
-            <p class="mt-1 text-sm text-mist-400">Manage your data bundles, wallet and account.</p>
-          </div>
-          <RouterView />
+        <button
+          type="button"
+          class="mt-5 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
+          @click="signOut"
+        >
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#4a1d2c] text-[#fda4af]">
+            <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+              <path d="M15 8l4 4-4 4" />
+              <path d="M19 12H9" />
+            </svg>
+          </span>
+          Sign out
+        </button>
+      </aside>
+
+      <div class="min-w-0">
+        <div class="mb-5">
+          <p class="text-[11px] font-semibold tracking-[0.18em] text-mist-400 uppercase lg:hidden">My account</p>
+          <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-white lg:text-[1.7rem]">{{ pageTitle }}</h1>
+          <p class="mt-1 text-sm text-mist-400">Manage your data bundles, wallet and account.</p>
         </div>
+        <RouterView />
       </div>
     </div>
+
+    <nav
+      class="fixed inset-x-0 bottom-0 z-30 border-t border-dash-700/70 bg-dash-950/95 backdrop-blur-md lg:hidden"
+      aria-label="Quick navigation"
+    >
+      <div class="mx-auto grid h-[68px] max-w-md grid-cols-3 items-center px-6">
+        <RouterLink
+          :to="{ name: 'dashboard' }"
+          class="flex flex-col items-center gap-1 text-[11px] font-medium transition-colors duration-150"
+          :class="route.name === 'dashboard' ? 'text-white' : 'text-mist-400 hover:text-mist-100'"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+          </svg>
+          Home
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'dashboard-buy' }"
+          class="mx-auto -mt-5 grid size-12 place-items-center rounded-2xl bg-sun-400 text-ink-950 shadow-lg shadow-sun-400/25 transition-colors duration-150 hover:bg-sun-300"
+          aria-label="Buy data"
+        >
+          <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'dashboard-orders' }"
+          class="flex flex-col items-center gap-1 text-[11px] font-medium transition-colors duration-150"
+          :class="route.name === 'dashboard-orders' ? 'text-white' : 'text-mist-400 hover:text-mist-100'"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" />
+            <path d="M4 7.5 12 12l8-4.5" />
+            <path d="M12 12v9" />
+          </svg>
+          Orders
+        </RouterLink>
+      </div>
+    </nav>
 
     <Teleport to="body">
       <Transition name="drawer">
         <div v-if="drawerOpen" class="fixed inset-0 z-50 lg:hidden">
-          <div class="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" @click="drawerOpen = false"></div>
+          <div class="absolute inset-0 bg-dash-950/70 backdrop-blur-sm" @click="drawerOpen = false"></div>
           <aside
             id="dashboard-sidebar"
-            class="absolute top-0 right-0 flex h-full w-72 max-w-[85vw] flex-col border-l border-ink-700 bg-ink-900 shadow-2xl"
+            class="absolute top-0 right-0 flex h-full w-[300px] max-w-[86vw] flex-col border-l border-dash-700/70 bg-dash-900 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label="Dashboard menu"
           >
-            <div class="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-4">
-              <RouterLink to="/dashboard" class="flex items-center gap-2" aria-label="Dashboard home">
-                <BrandLogo />
-              </RouterLink>
+            <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+              <h2 class="font-display text-xl font-bold text-white">Menu</h2>
               <button
                 type="button"
-                class="grid size-9 shrink-0 place-items-center rounded-lg text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+                class="grid size-9 shrink-0 place-items-center rounded-xl bg-dash-800/80 text-mist-200 transition-colors duration-150 hover:bg-dash-800 hover:text-white"
                 aria-label="Close dashboard menu"
                 @click="drawerOpen = false"
               >
-                <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               </button>
             </div>
 
-            <div class="flex items-center gap-3 border-b border-ink-700 px-4 py-4">
-              <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
-                {{ initials }}
-              </span>
-              <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-mist-50">{{ user.name }}</p>
-                <p class="truncate text-xs text-mist-400">{{ user.email }}</p>
-              </div>
-            </div>
-
-            <nav class="flex-1 space-y-1 overflow-y-auto p-3">
+            <div class="flex-1 overflow-y-auto px-4 pb-4">
               <RouterLink
-                v-for="item in nav"
-                :key="item.name"
-                :to="{ name: item.name }"
-                class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors duration-150"
-                :class="route.name === item.name ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-200 hover:bg-ink-800 hover:text-mist-50'"
+                :to="{ name: 'dashboard-profile' }"
+                class="flex items-center gap-3 rounded-2xl border border-dash-700/70 bg-dash-850/60 p-3 transition-colors duration-150 hover:border-aqua-500/50"
               >
-                <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path :d="item.icon" />
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-aqua-500/20 font-display text-sm font-bold text-aqua-200">
+                  {{ initials }}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-semibold text-white">{{ user.name }}</p>
+                  <p class="truncate text-xs text-mist-400">View profile</p>
+                </div>
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
                 </svg>
-                {{ item.label }}
               </RouterLink>
-            </nav>
 
-            <div class="border-t border-ink-700 p-3">
+              <p class="mt-5 px-1 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Account</p>
+              <nav class="mt-1.5 space-y-1">
+                <RouterLink
+                  v-for="item in nav"
+                  :key="item.name"
+                  :to="{ name: item.name }"
+                  class="flex items-center gap-3 rounded-2xl px-1 py-2 text-sm font-semibold transition-colors duration-150"
+                  :class="route.name === item.name ? 'text-white' : 'text-mist-200 hover:text-white'"
+                  :aria-current="route.name === item.name ? 'page' : undefined"
+                >
+                  <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="item.tile">
+                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path v-for="(d, index) in item.paths" :key="index" :d="d" />
+                    </svg>
+                  </span>
+                  <span class="flex-1">{{ item.label }}</span>
+                  <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </RouterLink>
+              </nav>
+
               <button
                 type="button"
-                class="w-full rounded-xl border border-ink-600 px-3 py-3 text-left text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
+                class="mt-4 flex w-full items-center gap-3 rounded-2xl px-1 py-2 text-left text-sm font-semibold text-mist-200 transition-colors duration-150 hover:text-white"
                 @click="signOut"
               >
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#4a1d2c] text-[#fda4af]">
+                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+                    <path d="M15 8l4 4-4 4" />
+                    <path d="M19 12H9" />
+                  </svg>
+                </span>
                 Sign out
+                <svg viewBox="0 0 24 24" class="ml-auto size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
               </button>
             </div>
           </aside>
@@ -208,7 +325,7 @@ function signOut() {
 }
 .drawer-enter-active aside,
 .drawer-leave-active aside {
-  transition: transform 0.2s ease;
+  transition: transform 0.22s ease;
 }
 .drawer-enter-from,
 .drawer-leave-to {

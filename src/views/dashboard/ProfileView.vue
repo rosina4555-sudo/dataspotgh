@@ -109,8 +109,8 @@ async function savePassword() {
 
 <template>
   <div class="space-y-6">
-    <section class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5 sm:p-6">
-      <h2 class="font-display text-lg font-bold text-mist-50">Profile details</h2>
+    <section class="dash-card dash-card-bar p-5 sm:p-6">
+      <h2 class="font-display text-lg font-bold text-white">Profile details</h2>
       <p class="mt-1 text-sm text-mist-400">Used for your account and prefilled when you buy data.</p>
 
       <form class="mt-5 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveProfile">
@@ -185,8 +185,8 @@ async function savePassword() {
       </form>
     </section>
 
-    <section class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5 sm:p-6">
-      <h2 class="font-display text-lg font-bold text-mist-50">Change password</h2>
+    <section class="dash-card dash-card-bar p-5 sm:p-6">
+      <h2 class="font-display text-lg font-bold text-white">Change password</h2>
       <p class="mt-1 text-sm text-mist-400">Use at least 6 characters for your new password.</p>
 
       <form class="mt-5 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="savePassword">

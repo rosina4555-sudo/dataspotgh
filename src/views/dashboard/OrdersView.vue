@@ -84,7 +84,7 @@ onMounted(() => load('all', 1))
         :key="filter.id"
         type="button"
         class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors duration-150"
-        :class="activeFilter === filter.id ? 'bg-sun-400 text-ink-950' : 'border border-ink-700 bg-ink-900/60 text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
+        :class="activeFilter === filter.id ? 'bg-sun-400 text-ink-950' : 'border border-dash-700 bg-dash-850/70 text-mist-300 hover:bg-dash-800 hover:text-white'"
         :aria-pressed="activeFilter === filter.id"
         @click="activeFilter = filter.id"
       >
@@ -99,11 +99,11 @@ onMounted(() => load('all', 1))
     </div>
 
     <div v-if="loading" class="animate-pulse space-y-3" role="status" aria-label="Loading orders">
-      <div v-for="n in 4" :key="n" class="h-20 rounded-2xl bg-ink-800"></div>
+      <div v-for="n in 4" :key="n" class="h-20 rounded-3xl bg-dash-900"></div>
       <span class="sr-only">Loading orders…</span>
     </div>
 
-    <div v-else-if="error" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center" role="alert">
+    <div v-else-if="error" class="dash-card p-8 text-center" role="alert">
       <p class="text-sm text-red-300">{{ error }}</p>
       <button
         type="button"
@@ -114,7 +114,7 @@ onMounted(() => load('all', 1))
       </button>
     </div>
 
-    <div v-else-if="orders.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center">
+    <div v-else-if="orders.length === 0" class="dash-card p-8 text-center">
       <p class="text-sm text-mist-300">
         {{ activeFilter === 'all' ? 'You have no orders yet.' : `No ${activeFilter} orders.` }}
       </p>
@@ -130,7 +130,7 @@ onMounted(() => load('all', 1))
       <li
         v-for="order in orders"
         :key="order.ref"
-        class="rounded-2xl border border-ink-700 bg-ink-900/60 p-4 sm:p-5"
+        class="dash-card p-4 sm:p-5"
       >
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">

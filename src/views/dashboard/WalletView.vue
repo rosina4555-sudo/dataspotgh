@@ -323,12 +323,12 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6">
     <div v-if="loading" class="animate-pulse space-y-4" role="status" aria-label="Loading wallet">
-      <div class="h-36 rounded-2xl bg-ink-800"></div>
-      <div class="h-56 rounded-2xl bg-ink-800"></div>
+      <div class="h-36 rounded-3xl bg-dash-900"></div>
+      <div class="h-56 rounded-3xl bg-dash-900"></div>
       <span class="sr-only">Loading wallet…</span>
     </div>
 
-    <div v-else-if="error" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-8 text-center" role="alert">
+    <div v-else-if="error" class="dash-card p-8 text-center" role="alert">
       <p class="text-sm text-red-300">{{ error }}</p>
       <button
         type="button"
@@ -340,7 +340,7 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-      <section class="rounded-2xl border border-ink-700 bg-linear-to-br from-ink-900 to-ink-850 p-5 sm:p-6">
+      <section class="dash-card dash-card-bar bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6">
         <p class="text-xs font-semibold tracking-wider text-mist-400 uppercase">Wallet balance</p>
         <p class="num mt-2 font-display text-4xl font-bold text-mist-50">
           {{ formatCedis(wallet.balance_pesewas / 100) }}
@@ -350,7 +350,7 @@ onUnmounted(() => {
         </p>
       </section>
 
-      <section class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5 sm:p-6">
+      <section class="dash-card dash-card-bar p-5 sm:p-6">
         <h2 class="font-display text-lg font-bold text-mist-50">Top up wallet</h2>
         <p class="mt-1 text-sm text-mist-400">Choose an amount and approve the Mobile Money prompt.</p>
 
@@ -403,10 +403,10 @@ onUnmounted(() => {
         </form>
       </section>
 
-      <section class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
+      <section class="dash-card dash-card-bar p-5">
         <h2 class="font-display text-lg font-bold text-mist-50">Wallet activity</h2>
         <p v-if="entries.length === 0" class="mt-4 text-sm text-mist-400">No wallet activity yet.</p>
-        <ul v-else class="mt-3 divide-y divide-ink-700/70">
+        <ul v-else class="mt-3 divide-y divide-dash-700/50">
           <li v-for="entry in entries" :key="entry.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-mist-100">{{ entry.title }}</p>
