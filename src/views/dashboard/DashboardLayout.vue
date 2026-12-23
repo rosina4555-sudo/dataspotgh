@@ -31,6 +31,12 @@ const agentNav = [
     paths: ['M4 9.5 5.5 5h13L20 9.5', 'M4 9.5h16V20H4z', 'M9 20v-5h6v5'],
   },
   {
+    name: 'dashboard-agent-orders',
+    label: 'Store orders',
+    tile: 'bg-[#17345c] text-[#4da3ff]',
+    paths: ['M6 4h12v16H6z', 'M9 9h6', 'M9 13h6', 'M9 17h4'],
+  },
+  {
     name: 'dashboard-agent-earnings',
     label: 'Earnings',
     tile: 'bg-[#103a2c] text-[#34d399]',

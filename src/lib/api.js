@@ -145,6 +145,10 @@ export const api = {
   agentStoreBundles(token) {
     return request('/api/agent/store/bundles', { token })
   },
+  agentStoreOrders(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/agent/store/orders?${query}`, { token })
+  },
   agentSaveStoreBundle(token, payload) {
     return request('/api/agent/store/bundles', { method: 'POST', body: payload, token })
   },

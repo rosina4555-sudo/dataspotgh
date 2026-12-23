@@ -12,6 +12,14 @@ const router = useRouter()
 
 const adminTabs = [
   {
+    id: 'overview',
+    label: 'Overview',
+    title: 'Overview',
+    subtitle: 'Revenue, orders, store sales and agent activity at a glance.',
+    tile: 'bg-[#17345c] text-[#4da3ff]',
+    paths: ['M4 19V5', 'M4 19h16', 'M7 15l3.5-4 3 2.5L18 8'],
+  },
+  {
     id: 'bundles',
     label: 'Bundles & pricing',
     title: 'Bundles & pricing',
@@ -69,7 +77,7 @@ const adminTabs = [
   },
 ]
 
-const initialTab = adminTabs.some((tab) => tab.id === route.query.tab) ? route.query.tab : 'bundles'
+const initialTab = adminTabs.some((tab) => tab.id === route.query.tab) ? route.query.tab : 'overview'
 
 const loading = ref(true)
 const bulkLoading = ref('')
@@ -128,6 +136,49 @@ function refundMethodClass(refund) {
 }
 
 const activeMeta = computed(() => adminTabs.find((tab) => tab.id === activeTab.value) ?? adminTabs[0])
+
+const chart = computed(() => {
+  const daily = data.value?.daily ?? []
+  const width = 640
+  const height = 230
+  const pad = { left: 42, right: 16, top: 16, bottom: 34 }
+  const innerW = width - pad.left - pad.right
+  const innerH = height - pad.top - pad.bottom
+  const highest = Math.max(1, ...daily.map((d) => Number(d.orders) || 0))
+  const max = Math.max(2, Math.ceil(highest))
+  const points = daily.map((d, i) => ({
+    ...d,
+    x: pad.left + (daily.length > 1 ? (i * innerW) / (daily.length - 1) : innerW / 2),
+    y: pad.top + innerH - ((Number(d.orders) || 0) / max) * innerH,
+  }))
+  const line = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const area = points.length
+    ? `${pad.left},${pad.top + innerH} ${line} ${points[points.length - 1].x.toFixed(1)},${pad.top + innerH}`
+    : ''
+  return {
+    width,
+    height,
+    pad,
+    innerH,
+    max,
+    points,
+    line,
+    area,
+    ticks: [...new Set([0, Math.ceil(max / 2), max])].map((value) => ({
+      value,
+      y: pad.top + innerH - (value / max) * innerH,
+    })),
+    weekOrders: daily.reduce((sum, d) => sum + Number(d.orders || 0), 0),
+    weekRevenue: daily.reduce((sum, d) => sum + Number(d.revenue_pesewas || 0), 0),
+  }
+})
+
+function dayLabel(date) {
+  const parsed = new Date(`${date}T00:00:00`)
+  return Number.isNaN(parsed.getTime())
+    ? date
+    : parsed.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })
+}
 
 const adminUser = computed(() => getSession()?.user ?? {})
 const adminInitials = computed(() => {
@@ -217,7 +268,11 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
   listLoading.value = true
   try {
     let result
-    if (tab === 'bundles') {
+    if (tab === 'overview') {
+      result = await api.adminOverview(session.token)
+      data.value = { ...(data.value ?? {}), ...result }
+      return
+    } else if (tab === 'bundles') {
       result = await api.adminBundles(session.token, pageNumber, 10)
       data.value.bundles = result.bundles ?? []
       populateBundleEdits(data.value.bundles)
@@ -836,33 +891,147 @@ onMounted(load)
             </div>
           </div>
 
-          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="dash-card p-5">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Wallet balance</p>
-              <p class="num mt-2 font-display text-2xl font-bold text-white">GHS {{ ghs(data.wallet?.balance_minor) }}</p>
-              <p class="num mt-1 text-xs text-mist-400">Available: GHS {{ ghs(data.wallet?.available_minor) }}</p>
+          <div v-if="activeTab === 'overview'" class="mt-6 space-y-5">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Wallet balance</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">GHS {{ ghs(data.wallet?.balance_minor) }}</p>
+                <p class="num mt-1 text-xs text-mist-400">Available: GHS {{ ghs(data.wallet?.available_minor) }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Revenue</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">GHS {{ ghs(data.stats.revenue_pesewas) }}</p>
+                <p class="num mt-1 text-xs text-mist-400">Today: GHS {{ ghs(data.stats.today_revenue_pesewas) }}</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Orders</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.orders_total }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.today_orders || 0 }} today · {{ data.stats.processing_orders }} processing · {{ data.stats.delivered_orders }} delivered · {{ data.stats.failed_orders }} failed</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Store sales</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.store_orders || 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">Revenue: GHS {{ ghs(data.stats.store_revenue_pesewas) }} · Agent profit: GHS {{ ghs(data.stats.store_profit_pesewas) }}</p>
+              </div>
             </div>
-            <div class="dash-card p-5">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Sellable bundles</p>
-              <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.sellable_bundles }} / {{ data.stats.active_bundles }}</p>
-              <p class="num mt-1 text-xs text-mist-400">{{ data.stats.mapped_bundles }} mapped to provider</p>
+
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Sellable bundles</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.sellable_bundles }} / {{ data.stats.active_bundles }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.mapped_bundles }} mapped to provider</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Agents &amp; stores</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.active_stores || 0 }} / {{ data.stats.stores_total || 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.agents_total || 0 }} agents · {{ data.stats.users_total || 0 }} users total</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Withdrawals</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ (data.stats.pending_withdrawals || 0) + (data.stats.processing_withdrawals || 0) }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.pending_withdrawals || 0 }} pending · {{ data.stats.processing_withdrawals || 0 }} processing · {{ data.stats.failed_withdrawals || 0 }} failed</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Refunds</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ (data.stats.pending_refunds || 0) + (data.stats.processing_refunds || 0) + (data.stats.failed_refunds || 0) }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ data.stats.pending_refunds || 0 }} queued · {{ data.stats.processing_refunds || 0 }} processing · {{ data.stats.failed_refunds || 0 }} failed</p>
+              </div>
             </div>
-            <div class="dash-card p-5">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Orders</p>
-              <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.orders_total }}</p>
-              <p class="num mt-1 text-xs text-mist-400">
-                {{ data.stats.processing_orders }} processing · {{ data.stats.delivered_orders }} delivered · {{ data.stats.failed_orders }} failed
-              </p>
-            </div>
-            <div class="dash-card p-5">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Refunds</p>
-              <p class="num mt-2 font-display text-2xl font-bold text-white">
-                {{ (data.stats.pending_refunds || 0) + (data.stats.processing_refunds || 0) + (data.stats.failed_refunds || 0) }}
-              </p>
-              <p class="num mt-1 text-xs text-mist-400">
-                {{ data.stats.pending_refunds || 0 }} queued · {{ data.stats.processing_refunds || 0 }} processing · {{ data.stats.failed_refunds || 0 }} failed
-              </p>
-            </div>
+
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">Orders — last 7 days</h2>
+                  <p class="mt-1 text-xs text-mist-400">Daily order count. Use this to spot busy and quiet days.</p>
+                </div>
+                <div class="text-right">
+                  <p class="num font-display text-xl font-bold text-sun-400">{{ chart.weekOrders }} orders</p>
+                  <p class="num text-xs text-mist-400">GHS {{ ghs(chart.weekRevenue) }} revenue</p>
+                </div>
+              </div>
+
+              <div class="mt-4 overflow-x-auto">
+                <svg
+                  :viewBox="`0 0 ${chart.width} ${chart.height}`"
+                  class="h-auto w-full min-w-[520px]"
+                  role="img"
+                  aria-label="Line graph of daily orders for the last 7 days"
+                >
+                  <line
+                    v-for="tick in chart.ticks"
+                    :key="tick.value"
+                    :x1="chart.pad.left"
+                    :x2="chart.width - chart.pad.right"
+                    :y1="tick.y"
+                    :y2="tick.y"
+                    stroke="#26405f"
+                    stroke-width="1"
+                  />
+                  <text
+                    v-for="tick in chart.ticks"
+                    :key="`tick-${tick.value}`"
+                    :x="chart.pad.left - 8"
+                    :y="tick.y + 4"
+                    text-anchor="end"
+                    fill="#8aa0bd"
+                    font-size="11"
+                  >
+                    {{ tick.value }}
+                  </text>
+                  <polygon v-if="chart.area" :points="chart.area" fill="#ffc44d" fill-opacity="0.08" />
+                  <polyline
+                    :points="chart.line"
+                    fill="none"
+                    stroke="#ffc44d"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <g v-for="point in chart.points" :key="point.date">
+                    <circle :cx="point.x" :cy="point.y" r="4" fill="#0b1a30" stroke="#ffc44d" stroke-width="2.5" />
+                    <text :x="point.x" :y="chart.height - 8" text-anchor="middle" fill="#8aa0bd" font-size="11">
+                      {{ dayLabel(point.date) }}
+                    </text>
+                  </g>
+                </svg>
+              </div>
+            </section>
+
+            <section class="dash-card overflow-hidden">
+              <div class="border-b border-dash-700/70 px-4 py-4 sm:px-5">
+                <h2 class="font-display text-lg font-bold text-white">Recent orders</h2>
+                <p class="mt-1 text-xs text-mist-400">Latest 5 orders from the main store and agent stores.</p>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-left text-sm">
+                  <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Order</th>
+                      <th class="px-4 py-3 font-semibold">Customer</th>
+                      <th class="px-4 py-3 font-semibold">Bundle</th>
+                      <th class="px-4 py-3 font-semibold">Source</th>
+                      <th class="px-4 py-3 font-semibold">Amount</th>
+                      <th class="px-4 py-3 font-semibold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-dash-700/50">
+                    <tr v-if="(data.recent_orders ?? []).length === 0">
+                      <td colspan="6" class="px-4 py-8 text-center text-sm text-mist-400">No orders yet.</td>
+                    </tr>
+                    <tr v-for="order in data.recent_orders ?? []" :key="order.ref" class="hover:bg-dash-850/40">
+                      <td class="num px-4 py-3 font-semibold text-sun-400">{{ order.ref }}</td>
+                      <td class="px-4 py-3 text-mist-200">{{ order.customer_name }}<p class="num text-xs text-mist-400">{{ order.phone }}</p></td>
+                      <td class="px-4 py-3 text-mist-200">{{ order.bundle_id }}</td>
+                      <td class="px-4 py-3 text-xs text-mist-300">
+                        {{ order.source === 'store' ? `Store: ${order.store?.name ?? '—'}` : order.source === 'account' ? 'Account' : 'Guest' }}
+                      </td>
+                      <td class="num px-4 py-3 text-white">GHS {{ ghs(order.amount_pesewas) }}</td>
+                      <td class="px-4 py-3 text-xs uppercase text-mist-300">{{ order.status }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
           <div v-if="activeTab === 'bundles'" class="mt-6 space-y-4">
