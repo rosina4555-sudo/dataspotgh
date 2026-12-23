@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
@@ -16,6 +17,8 @@ const router = useRouter()
 const loading = ref(true)
 const error = ref('')
 const activeFilter = ref('all')
+const page = ref(1)
+const pagination = ref(null)
 const orders = ref([])
 const counts = ref({})
 let requestId = 0
@@ -32,7 +35,7 @@ function paymentLabel(method) {
   return method === 'wallet' ? 'Wallet' : 'Mobile Money'
 }
 
-async function load(status = activeFilter.value) {
+async function load(status = activeFilter.value, pageNumber = page.value) {
   const session = getSession()
   if (!session) {
     await router.replace('/login')
@@ -42,10 +45,12 @@ async function load(status = activeFilter.value) {
   loading.value = true
   error.value = ''
   try {
-    const result = await api.accountOrders(session.token, status)
+    const result = await api.accountOrders(session.token, status, pageNumber)
     if (current !== requestId) return
     orders.value = result.orders ?? []
     counts.value = result.counts ?? {}
+    pagination.value = result.pagination ?? null
+    page.value = result.pagination?.page ?? pageNumber
   } catch (err) {
     if (current !== requestId) return
     if (err.status === 401) {
@@ -59,11 +64,16 @@ async function load(status = activeFilter.value) {
   }
 }
 
+function goPage(nextPage) {
+  load(activeFilter.value, nextPage)
+}
+
 watch(activeFilter, (status) => {
-  load(status)
+  page.value = 1
+  load(status, 1)
 })
 
-onMounted(() => load('all'))
+onMounted(() => load('all', 1))
 </script>
 
 <template>
@@ -167,5 +177,7 @@ onMounted(() => load('all'))
         </p>
       </li>
     </ul>
+
+    <PaginationControls v-if="!loading && pagination" :meta="pagination" @change="goPage" />
   </div>
 </template>

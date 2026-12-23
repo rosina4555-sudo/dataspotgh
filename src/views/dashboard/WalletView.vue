@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
@@ -15,6 +16,8 @@ const loading = ref(true)
 const error = ref('')
 const wallet = ref({ balance_pesewas: 0 })
 const entries = ref([])
+const page = ref(1)
+const pagination = ref(null)
 const amount = ref('')
 const amountError = ref('')
 const submitError = ref('')
@@ -40,7 +43,7 @@ function closePopup() {
   popupHandle = null
 }
 
-async function load() {
+async function load(pageNumber = page.value) {
   const session = getSession()
   if (!session) {
     await router.replace('/login')
@@ -49,9 +52,11 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const result = await api.accountWallet(session.token)
+    const result = await api.accountWallet(session.token, pageNumber, 10)
     wallet.value = result.wallet ?? { balance_pesewas: 0 }
     entries.value = result.entries ?? []
+    pagination.value = result.pagination ?? null
+    page.value = result.pagination?.page ?? pageNumber
   } catch (err) {
     if (err.status === 401) {
       clearSession()
@@ -299,8 +304,12 @@ function onKeydown(event) {
   if (event.key === 'Escape' && topup.value) closeTopup()
 }
 
+function goPage(nextPage) {
+  load(nextPage)
+}
+
 onMounted(() => {
-  load()
+  load(1)
   window.addEventListener('keydown', onKeydown)
 })
 
@@ -420,6 +429,8 @@ onUnmounted(() => {
           </li>
         </ul>
       </section>
+
+      <PaginationControls v-if="!loading && pagination" :meta="pagination" @change="goPage" />
     </template>
 
     <Teleport to="body">
