@@ -1,19 +1,66 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
 import { formatDateTime } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
+const route = useRoute()
 const router = useRouter()
+
+const adminTabs = [
+  {
+    id: 'bundles',
+    label: 'Bundles & pricing',
+    title: 'Bundles & pricing',
+    subtitle: 'Set retail prices, provider packages and visibility for each bundle.',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M12 3 4 7.5v9L12 21l8-4.5v-9z', 'M4 7.5 12 12l8-4.5', 'M12 12v9'],
+  },
+  {
+    id: 'orders',
+    label: 'Orders',
+    title: 'Orders',
+    subtitle: 'Track payments, fulfilment and retries across customer orders.',
+    tile: 'bg-[#17345c] text-[#4da3ff]',
+    paths: ['M6 4h12v16H6z', 'M9 9h6', 'M9 13h6', 'M9 17h4'],
+  },
+  {
+    id: 'users',
+    label: 'Users',
+    title: 'Users',
+    subtitle: 'View accounts, update details and control customer access.',
+    tile: 'bg-[#2c1f5c] text-[#a78bfa]',
+    paths: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
+  },
+  {
+    id: 'refunds',
+    label: 'Refunds',
+    title: 'Refunds',
+    subtitle: 'Process wallet credits and direct MoMo refund transfers.',
+    tile: 'bg-[#4a1d2c] text-[#fda4af]',
+    paths: ['M4 8h14l-3-3', 'M20 16H6l3 3'],
+  },
+  {
+    id: 'packages',
+    label: 'Provider packages',
+    title: 'Provider packages',
+    subtitle: 'Provider catalogue packages available for bundle mapping.',
+    tile: 'bg-[#103a2c] text-[#34d399]',
+    paths: ['M4 7.5 12 4l8 3.5-8 3.5z', 'M4 12l8 3.5 8-3.5', 'M4 16.5 12 20l8-3.5'],
+  },
+]
+
+const initialTab = adminTabs.some((tab) => tab.id === route.query.tab) ? route.query.tab : 'bundles'
+
 const loading = ref(true)
 const bulkLoading = ref('')
 const mobileMenuOpen = ref(false)
 const actionError = ref('')
 const actionSuccess = ref('')
-const activeTab = ref('bundles')
+const activeTab = ref(initialTab)
 const data = ref(null)
 const listLoading = ref(false)
 const packageOptions = ref([])
@@ -27,15 +74,6 @@ const editUserForm = reactive({ name: '', email: '', phone: '' })
 const editUserErrors = reactive({ name: '', email: '', phone: '' })
 const editUserSaving = ref(false)
 const editUserError = ref('')
-
-const adminTabs = [
-  { id: 'bundles', label: 'Bundles & pricing' },
-  { id: 'orders', label: 'Orders' },
-  { id: 'users', label: 'Users' },
-  { id: 'refunds', label: 'Refunds' },
-  { id: 'packages', label: 'Provider packages' },
-]
-
 const refundActionLoading = ref('')
 
 const REFUND_STATUS = {
@@ -52,9 +90,11 @@ function refundStatusInfo(status) {
 
 function refundMethodClass(refund) {
   return refund.method === 'wallet'
-    ? 'bg-ink-800 text-mist-200 ring-1 ring-ink-600'
+    ? 'bg-dash-800 text-mist-200 ring-1 ring-dash-600'
     : 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40'
 }
+
+const activeMeta = computed(() => adminTabs.find((tab) => tab.id === activeTab.value) ?? adminTabs[0])
 
 const adminUser = computed(() => getSession()?.user ?? {})
 const adminInitials = computed(() => {
@@ -71,8 +111,19 @@ const adminInitials = computed(() => {
 function selectAdminTab(id) {
   mobileMenuOpen.value = false
   activeTab.value = id
+  if (route.query.tab !== id) {
+    router.replace({ query: { ...route.query, tab: id } }).catch(() => {})
+  }
   loadTab(id, 1)
 }
+
+watch(mobileMenuOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+
+onUnmounted(() => {
+  document.body.style.overflow = ''
+})
 
 const NETWORK_LABELS = {
   mtn: 'MTN',
@@ -99,8 +150,6 @@ const networkCodes = {
   airtel: ['AT', 'AIRTELTIGO', 'AIRTEL-TIGO', 'AIRTEL TIGO', 'TIGO'],
   mashup: ['MASHUP'],
 }
-
-const sellableBundles = computed(() => (data.value?.bundles ?? []).filter((b) => b.provider_sellable))
 
 function ghs(minor) {
   return minor === null || minor === undefined ? '—' : (Number(minor) / 100).toFixed(2)
@@ -442,849 +491,910 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="min-h-screen bg-ink-950 text-mist-100">
-    <header class="sticky top-0 z-30 border-b border-ink-700/60 bg-ink-950/90 backdrop-blur-md lg:hidden">
-      <div class="page-wrap flex h-16 items-center justify-between gap-3">
+  <div class="dash-shell min-h-screen text-mist-100">
+    <header class="sticky top-0 z-30 border-b border-dash-700/60 bg-dash-950/90 backdrop-blur-md lg:hidden">
+      <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
         <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home">
           <BrandLogo />
         </RouterLink>
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900 px-4 py-2.5 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:bg-ink-800"
+          class="grid size-10 place-items-center rounded-xl bg-sun-400 text-ink-950 transition-colors duration-150 hover:bg-sun-300"
           aria-controls="admin-sidebar"
           :aria-expanded="mobileMenuOpen"
           aria-label="Open admin menu"
           @click="mobileMenuOpen = true"
         >
-          <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
-          Menu
         </button>
       </div>
     </header>
 
-    <div class="page-wrap py-6 md:py-10">
-      <div class="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-        <aside
-          class="sticky top-6 hidden rounded-2xl border border-ink-700 bg-ink-900/70 p-4 lg:block"
-          aria-label="Admin navigation"
-        >
-          <RouterLink to="/admin" class="mb-4 flex items-center gap-2" aria-label="Admin console home">
-            <BrandLogo />
-          </RouterLink>
+    <div class="mx-auto w-full max-w-7xl px-4 pt-5 pb-10 sm:px-6 lg:grid lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-7 lg:px-8 lg:pt-7">
+      <aside
+        class="sticky top-7 hidden max-h-[calc(100vh-3.5rem)] flex-col overflow-y-auto rounded-[28px] border border-dash-700/70 bg-dash-900 p-4 lg:flex"
+        aria-label="Admin navigation"
+      >
+        <RouterLink to="/admin" class="flex items-center gap-2 px-1.5 py-1" aria-label="Admin console home">
+          <BrandLogo />
+        </RouterLink>
 
-          <div class="flex items-center gap-3 rounded-xl bg-ink-850 px-3 py-3">
-            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
-              {{ adminInitials }}
+        <div class="mt-4 flex items-center gap-3 rounded-2xl border border-dash-700/70 bg-dash-850/70 p-3">
+          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-aqua-500/20 font-display text-sm font-bold text-aqua-200">
+            {{ adminInitials }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-semibold text-white">{{ adminUser.name }}</p>
+            <p class="truncate text-xs text-mist-400">Admin console</p>
+          </div>
+        </div>
+
+        <p class="mt-5 px-2 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Manage</p>
+        <nav class="mt-2 space-y-1">
+          <button
+            v-for="tab in adminTabs"
+            :key="tab.id"
+            type="button"
+            class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold transition-colors duration-150"
+            :class="activeTab === tab.id ? 'bg-dash-800/80 text-white' : 'text-mist-200 hover:bg-dash-850 hover:text-white'"
+            :aria-current="activeTab === tab.id ? 'page' : undefined"
+            @click="selectAdminTab(tab.id)"
+          >
+            <span class="grid size-9 shrink-0 place-items-center rounded-xl" :class="tab.tile">
+              <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
+              </svg>
             </span>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-semibold text-mist-50">{{ adminUser.name }}</p>
-              <p class="truncate text-xs text-mist-400">{{ adminUser.email }}</p>
+            <span class="flex-1">{{ tab.label }}</span>
+            <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </nav>
+
+        <RouterLink
+          to="/dashboard"
+          class="mt-5 flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
+        >
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#17345c] text-[#4da3ff]">
+            <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+            </svg>
+          </span>
+          Customer view
+        </RouterLink>
+
+        <button
+          type="button"
+          class="mt-2 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
+          @click="signOut"
+        >
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#4a1d2c] text-[#fda4af]">
+            <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+              <path d="M15 8l4 4-4 4" />
+              <path d="M19 12H9" />
+            </svg>
+          </span>
+          Sign out
+        </button>
+      </aside>
+
+      <main class="min-w-0">
+        <div
+          v-if="!data && loading"
+          class="animate-pulse"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading operations console"
+        >
+          <div class="space-y-3">
+            <div class="h-3 w-24 rounded bg-dash-800"></div>
+            <div class="h-8 w-56 rounded-lg bg-dash-800"></div>
+            <div class="h-4 w-80 max-w-full rounded bg-dash-800"></div>
+          </div>
+
+          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div v-for="n in 4" :key="n" class="dash-card p-5">
+              <div class="h-3 w-24 rounded bg-dash-800"></div>
+              <div class="mt-4 h-8 w-28 rounded bg-dash-800"></div>
+              <div class="mt-3 h-3 w-36 rounded bg-dash-800"></div>
             </div>
           </div>
 
-          <nav class="mt-4 space-y-1">
-            <button
-              v-for="tab in adminTabs"
-              :key="tab.id"
-              type="button"
-              class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150"
-              :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-300 hover:bg-ink-800 hover:text-mist-50'"
-              @click="selectAdminTab(tab.id)"
+          <div class="mt-6 dash-card overflow-hidden">
+            <div class="h-11 border-b border-dash-700/70 bg-dash-950/40"></div>
+            <div
+              v-for="n in 6"
+              :key="n"
+              class="flex items-center gap-6 border-b border-dash-700/50 px-4 py-4 last:border-0"
             >
-              {{ tab.label }}
-            </button>
-          </nav>
+              <div class="space-y-2">
+                <div class="h-4 w-32 rounded bg-dash-800"></div>
+                <div class="h-3 w-40 rounded bg-dash-800"></div>
+              </div>
+              <div class="h-4 w-16 rounded bg-dash-800"></div>
+              <div class="h-8 w-24 rounded-lg bg-dash-800"></div>
+              <div class="h-4 w-28 rounded bg-dash-800"></div>
+              <div class="ml-auto h-8 w-24 rounded-lg bg-dash-800"></div>
+            </div>
+          </div>
 
+          <span class="sr-only">Loading operations console…</span>
+        </div>
+
+        <div
+          v-else-if="!data && actionError"
+          class="dash-card flex min-h-[50vh] flex-col items-center justify-center gap-4 p-8 text-center"
+          role="alert"
+        >
+          <p class="max-w-md text-sm text-red-300">{{ actionError }}</p>
           <button
             type="button"
-            class="mt-4 w-full rounded-xl border border-ink-600 px-3 py-2.5 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-            @click="signOut"
+            class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+            @click="load"
           >
-            Sign out
+            Try again
           </button>
-        </aside>
-
-        <main class="min-w-0">
-    <div
-      v-if="!data && loading"
-      class="animate-pulse"
-      role="status"
-      aria-live="polite"
-      aria-label="Loading operations console"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="space-y-3">
-          <div class="h-8 w-56 rounded-lg bg-ink-800"></div>
-          <div class="h-4 w-80 max-w-full rounded bg-ink-800"></div>
         </div>
-        <div class="h-10 w-24 rounded-xl bg-ink-800"></div>
-      </div>
 
-      <div class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div v-for="n in 4" :key="n" class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
-          <div class="h-3 w-24 rounded bg-ink-800"></div>
-          <div class="mt-4 h-8 w-28 rounded bg-ink-800"></div>
-          <div class="mt-3 h-3 w-36 rounded bg-ink-800"></div>
-        </div>
-      </div>
-
-      <div class="mt-8 flex gap-2 border-b border-ink-700 pb-3">
-        <div class="h-9 w-36 rounded-xl bg-ink-800"></div>
-        <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
-        <div class="h-9 w-36 rounded-xl bg-ink-800"></div>
-      </div>
-
-      <div class="mt-6 rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-2">
-            <div class="h-5 w-36 rounded bg-ink-800"></div>
-            <div class="h-3 w-80 max-w-full rounded bg-ink-800"></div>
-          </div>
-          <div class="flex gap-2">
-            <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
-            <div class="h-9 w-24 rounded-xl bg-ink-800"></div>
-          </div>
-        </div>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div v-for="n in 4" :key="n" class="rounded-xl border border-ink-700 bg-ink-950/60 p-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="h-4 w-20 rounded bg-ink-800"></div>
-              <div class="h-3 w-16 rounded bg-ink-800"></div>
-            </div>
-            <div class="mt-3 flex gap-2">
-              <div class="h-7 w-14 rounded-lg bg-ink-800"></div>
-              <div class="h-7 w-14 rounded-lg bg-ink-800"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="mt-6 overflow-hidden rounded-2xl border border-ink-700 bg-ink-900/50">
-        <div class="h-10 border-b border-ink-700 bg-ink-950/40"></div>
-        <div
-          v-for="n in 6"
-          :key="n"
-          class="flex items-center gap-6 border-b border-ink-700/70 px-4 py-4 last:border-0"
-        >
-          <div class="space-y-2">
-            <div class="h-4 w-32 rounded bg-ink-800"></div>
-            <div class="h-3 w-40 rounded bg-ink-800"></div>
-          </div>
-          <div class="h-4 w-16 rounded bg-ink-800"></div>
-          <div class="h-8 w-24 rounded-lg bg-ink-800"></div>
-          <div class="h-4 w-28 rounded bg-ink-800"></div>
-          <div class="h-8 w-40 rounded-lg bg-ink-800"></div>
-          <div class="h-4 w-20 rounded bg-ink-800"></div>
-          <div class="ml-auto h-8 w-24 rounded-lg bg-ink-800"></div>
-        </div>
-      </div>
-
-      <span class="sr-only">Loading operations console…</span>
-    </div>
-
-    <div
-      v-else-if="!data && actionError"
-      class="flex min-h-[50vh] flex-col items-center justify-center gap-4 rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center"
-      role="alert"
-    >
-      <p class="max-w-md text-sm text-red-300">{{ actionError }}</p>
-      <button
-        type="button"
-        class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
-        @click="load"
-      >
-        Try again
-      </button>
-    </div>
-
-    <div v-if="data" class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p class="text-xs font-semibold tracking-widest text-mist-400 uppercase">Admin</p>
-          <h1 class="mt-1 font-display text-2xl font-bold text-mist-50 md:text-3xl">Operations console</h1>
-          <p class="mt-1 text-sm text-mist-400">
-            Provider wallet, catalogue pricing and fulfilment health
-            <span v-if="data?.tenant"> · {{ data.tenant.name }}</span>
-          </p>
-        </div>
-      </div>
-
-      <div
-        v-if="data?.low_wallet"
-        class="mt-6 rounded-xl border border-sun-500/50 bg-sun-400/10 px-4 py-3 text-sm text-sun-200"
-        role="status"
-      >
-        Low DataPadi wallet balance: GHS {{ ghs(data.wallet?.available_minor) }}. Top up before customers buy bundles.
-      </div>
-      <p v-if="data?.provider_error" class="mt-4 text-sm text-red-300" role="alert">
-        Provider error: {{ data.provider_error }}
-      </p>
-      <p v-if="data && actionError" class="mt-4 text-sm text-red-300" role="alert">{{ actionError }}</p>
-      <p v-if="data && actionSuccess" class="mt-4 text-sm text-mint-400" role="status">{{ actionSuccess }}</p>
-
-      <div v-if="data" class="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
-          <p class="text-xs font-semibold uppercase tracking-wider text-mist-400">Wallet balance</p>
-          <p class="mt-2 font-display text-2xl font-bold text-mist-50">GHS {{ ghs(data.wallet?.balance_minor) }}</p>
-          <p class="mt-1 text-xs text-mist-400">Available: GHS {{ ghs(data.wallet?.available_minor) }}</p>
-        </div>
-        <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
-          <p class="text-xs font-semibold uppercase tracking-wider text-mist-400">Sellable bundles</p>
-          <p class="mt-2 font-display text-2xl font-bold text-mist-50">{{ data.stats.sellable_bundles }} / {{ data.stats.active_bundles }}</p>
-          <p class="mt-1 text-xs text-mist-400">{{ data.stats.mapped_bundles }} mapped to provider</p>
-        </div>
-        <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
-          <p class="text-xs font-semibold uppercase tracking-wider text-mist-400">Orders</p>
-          <p class="mt-2 font-display text-2xl font-bold text-mist-50">{{ data.stats.orders_total }}</p>
-          <p class="mt-1 text-xs text-mist-400">
-            {{ data.stats.processing_orders }} processing · {{ data.stats.delivered_orders }} delivered · {{ data.stats.failed_orders }} failed
-          </p>
-        </div>
-        <div class="rounded-2xl border border-ink-700 bg-ink-900/60 p-5">
-          <p class="text-xs font-semibold uppercase tracking-wider text-mist-400">Refunds</p>
-          <p class="mt-2 font-display text-2xl font-bold text-mist-50">
-            {{ (data.stats.pending_refunds || 0) + (data.stats.processing_refunds || 0) + (data.stats.failed_refunds || 0) }}
-          </p>
-          <p class="mt-1 text-xs text-mist-400">
-            {{ data.stats.pending_refunds || 0 }} queued · {{ data.stats.processing_refunds || 0 }} processing · {{ data.stats.failed_refunds || 0 }} failed
-          </p>
-        </div>
-      </div>
-
-      <div v-if="data && activeTab === 'bundles'" class="mt-8 space-y-6">
-        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
-          <div class="flex flex-wrap items-center justify-between gap-4">
+        <template v-if="data">
+          <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h2 class="font-display text-lg font-bold text-mist-50">Bulk visibility</h2>
-              <p class="mt-1 text-xs text-mist-400">
-                Show or hide all bundles at once, or switch one network at a time. Prices and provider mappings stay unchanged.
+              <p class="text-[11px] font-semibold tracking-[0.18em] text-mist-400 uppercase">Admin console</p>
+              <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-white lg:text-[1.7rem]">{{ activeMeta.title }}</h1>
+              <p class="mt-1 text-sm text-mist-400">{{ activeMeta.subtitle }}</p>
+            </div>
+            <span
+              v-if="data?.tenant"
+              class="rounded-full border border-dash-700 bg-dash-900 px-3 py-1.5 text-xs font-semibold text-mist-200"
+            >
+              {{ data.tenant.name }}
+            </span>
+          </div>
+
+          <div class="mt-4 space-y-2">
+            <div
+              v-if="data?.low_wallet"
+              class="rounded-xl border border-sun-500/50 bg-sun-400/10 px-4 py-3 text-sm text-sun-200"
+              role="status"
+            >
+              Low DataPadi wallet balance: GHS {{ ghs(data.wallet?.available_minor) }}. Top up before customers buy bundles.
+            </div>
+            <p v-if="data?.provider_error" class="rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200" role="alert">
+              Provider error: {{ data.provider_error }}
+            </p>
+            <p v-if="actionError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-4 py-3 text-sm text-red-200" role="alert">
+              {{ actionError }}
+            </p>
+            <p v-if="actionSuccess" class="rounded-xl border border-mint-400/40 bg-mint-400/10 px-4 py-3 text-sm text-mint-400" role="status">
+              {{ actionSuccess }}
+            </p>
+          </div>
+
+          <div class="-mx-4 mt-5 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden">
+            <div class="flex w-max gap-2">
+              <button
+                v-for="tab in adminTabs"
+                :key="tab.id"
+                type="button"
+                class="rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150"
+                :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950 font-bold' : 'border border-dash-700 bg-dash-900 text-mist-200 hover:bg-dash-800'"
+                :aria-current="activeTab === tab.id ? 'page' : undefined"
+                @click="selectAdminTab(tab.id)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="dash-card p-5">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Wallet balance</p>
+              <p class="num mt-2 font-display text-2xl font-bold text-white">GHS {{ ghs(data.wallet?.balance_minor) }}</p>
+              <p class="num mt-1 text-xs text-mist-400">Available: GHS {{ ghs(data.wallet?.available_minor) }}</p>
+            </div>
+            <div class="dash-card p-5">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Sellable bundles</p>
+              <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.sellable_bundles }} / {{ data.stats.active_bundles }}</p>
+              <p class="num mt-1 text-xs text-mist-400">{{ data.stats.mapped_bundles }} mapped to provider</p>
+            </div>
+            <div class="dash-card p-5">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Orders</p>
+              <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.orders_total }}</p>
+              <p class="num mt-1 text-xs text-mist-400">
+                {{ data.stats.processing_orders }} processing · {{ data.stats.delivered_orders }} delivered · {{ data.stats.failed_orders }} failed
               </p>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <button
-                type="button"
-                :disabled="loading || bulkLoading !== ''"
-                class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
-                @click="setVisibility(true)"
-              >
-                {{ bulkLoading === 'all-true' ? 'Showing…' : 'Show all' }}
-              </button>
-              <button
-                type="button"
-                :disabled="loading || bulkLoading !== ''"
-                class="rounded-xl border border-ink-600 px-4 py-2 text-sm font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
-                @click="setVisibility(false)"
-              >
-                {{ bulkLoading === 'all-false' ? 'Hiding…' : 'Hide all' }}
-              </button>
+            <div class="dash-card p-5">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Refunds</p>
+              <p class="num mt-2 font-display text-2xl font-bold text-white">
+                {{ (data.stats.pending_refunds || 0) + (data.stats.processing_refunds || 0) + (data.stats.failed_refunds || 0) }}
+              </p>
+              <p class="num mt-1 text-xs text-mist-400">
+                {{ data.stats.pending_refunds || 0 }} queued · {{ data.stats.processing_refunds || 0 }} processing · {{ data.stats.failed_refunds || 0 }} failed
+              </p>
             </div>
           </div>
 
-          <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div
-              v-for="net in networks"
-              :key="net.code"
-              class="rounded-xl border border-ink-700 bg-ink-950/60 p-3"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <p class="text-sm font-semibold text-mist-50">{{ net.label }}</p>
-                <span
-                  class="text-xs"
-                  :class="net.visible === net.total ? 'text-mint-400' : net.visible === 0 ? 'text-mist-500' : 'text-sun-300'"
-                >
-                  {{ net.visible }}/{{ net.total }} visible
-                </span>
-              </div>
-              <div class="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  :disabled="loading || bulkLoading !== ''"
-                  class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
-                  @click="setVisibility(true, net.code)"
-                >
-                  Show
-                </button>
-                <button
-                  type="button"
-                  :disabled="loading || bulkLoading !== ''"
-                  class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
-                  @click="setVisibility(false, net.code)"
-                >
-                  Hide
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
-        <table class="w-full min-w-[900px] text-left text-sm">
-          <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
-            <tr>
-              <th class="px-4 py-3">Bundle</th>
-              <th class="px-4 py-3">Provider cost</th>
-              <th class="px-4 py-3">Retail (GHS)</th>
-              <th class="px-4 py-3">Margin</th>
-              <th class="px-4 py-3">Provider package</th>
-              <th class="px-4 py-3">Visible</th>
-              <th class="px-4 py-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ink-700/70">
-            <tr v-for="bundle in data.bundles" :key="bundle.id">
-              <td class="px-4 py-3">
-                <p class="font-semibold text-mist-50">{{ bundle.id }}</p>
-                <p class="text-xs text-mist-400">{{ bundle.network }} · {{ bundle.size }} · {{ bundle.validity }}</p>
-              </td>
-              <td class="px-4 py-3 text-mist-200">
-                {{ ghs(bundle.provider_price_minor) }}
-                <p v-if="bundle.provider_price_updated_at" class="text-xs text-mist-500">{{ bundle.provider_price_updated_at }}</p>
-              </td>
-              <td class="px-4 py-3">
-                <input
-                  v-model="edits[bundle.id].price"
-                  type="number"
-                  min="1"
-                  step="0.01"
-                  class="w-24 rounded-lg border border-ink-600 bg-ink-950 px-2.5 py-1.5 text-sm text-mist-50"
-                />
-              </td>
-              <td class="px-4 py-3">
-                <span v-if="bundle.margin_pesewas !== null" :class="bundle.margin_pesewas <= 0 ? 'text-red-300' : 'text-mint-400'">
-                  +{{ ghs(bundle.margin_pesewas) }} ({{ bundle.margin_pct }}%)
-                </span>
-                <span v-else class="text-mist-500">Not mapped</span>
-              </td>
-              <td class="px-4 py-3">
-                <select
-                  v-model="mapEdits[bundle.id]"
-                  class="max-w-[210px] rounded-lg border border-ink-600 bg-ink-950 px-2.5 py-1.5 text-xs text-mist-100"
-                >
-                  <option value="">Unmapped</option>
-                  <option v-for="pkg in packagesFor(bundle)" :key="pkg.id" :value="pkg.id">
-                    #{{ pkg.id }} {{ pkg.name }} — {{ ghs(pkg.price_minor) }}
-                  </option>
-                </select>
-              </td>
-              <td class="px-4 py-3">
-                <label class="inline-flex items-center gap-2 text-xs text-mist-200">
-                  <input v-model="edits[bundle.id].active" type="checkbox" class="accent-sun-400" />
-                  <span :class="bundle.provider_sellable ? 'text-mint-400' : 'text-mist-500'">
-                    {{ bundle.provider_sellable ? 'Sellable' : 'Hidden' }}
-                  </span>
-                </label>
-              </td>
-              <td class="px-4 py-3">
+          <div v-if="activeTab === 'bundles'" class="mt-6 space-y-4">
+            <section class="dash-card dash-card-bar p-5">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">Bulk visibility</h2>
+                  <p class="mt-1 text-xs text-mist-400">
+                    Show or hide all bundles at once, or switch one network at a time. Prices and provider mappings stay unchanged.
+                  </p>
+                </div>
                 <div class="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 hover:bg-sun-300"
-                    @click="saveBundle(bundle)"
+                    :disabled="loading || bulkLoading !== ''"
+                    class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                    @click="setVisibility(true)"
                   >
-                    Save price
+                    {{ bulkLoading === 'all-true' ? 'Showing…' : 'Show all' }}
                   </button>
                   <button
                     type="button"
-                    class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 hover:bg-ink-800"
-                    @click="saveMapping(bundle)"
+                    :disabled="loading || bulkLoading !== ''"
+                    class="rounded-xl border border-dash-600 px-4 py-2 text-sm font-semibold text-mist-200 transition hover:bg-dash-800 disabled:opacity-60"
+                    @click="setVisibility(false)"
                   >
-                    Map
+                    {{ bulkLoading === 'all-false' ? 'Hiding…' : 'Hide all' }}
                   </button>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading bundles…</p>
-          <p v-else class="text-xs text-mist-400">
-            Showing {{ data.bundles.length }} of {{ pagination.bundles ? pagination.bundles.total : data.bundles.length }} bundles
-          </p>
-        </div>
-        <PaginationControls
-          v-if="pagination.bundles"
-          :meta="pagination.bundles"
-          @change="(page) => goToPage('bundles', page)"
-        />
-      </div>
+              </div>
 
-      <div v-else-if="data && activeTab === 'orders'" class="mt-6 space-y-3">
-        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
-        <table class="w-full min-w-[900px] text-left text-sm">
-          <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
-            <tr>
-              <th class="px-4 py-3">Order</th>
-              <th class="px-4 py-3">Customer</th>
-              <th class="px-4 py-3">Amount</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3">Fulfilment</th>
-              <th class="px-4 py-3">Provider</th>
-              <th class="px-4 py-3">Refund</th>
-              <th class="px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ink-700/70">
-            <tr v-for="order in data.orders" :key="order.id">
-              <td class="px-4 py-3 font-semibold text-mist-50">{{ order.ref }}</td>
-              <td class="px-4 py-3 text-mist-200">
-                {{ order.customer_name }}
-                <p class="text-xs text-mist-400">{{ order.phone }} · {{ order.bundle_size }}</p>
-              </td>
-              <td class="px-4 py-3 text-mist-200">GHS {{ ghs(order.amount_pesewas) }}</td>
-              <td class="px-4 py-3 font-semibold" :class="statusClass(order.status)">{{ order.status }}</td>
-              <td class="px-4 py-3 text-mist-300">
-                {{ order.fulfilment_status }} ({{ order.fulfilment_attempts }})
-                <p v-if="order.fulfilment_last_error" class="max-w-[220px] truncate text-xs text-red-300" :title="order.fulfilment_last_error">
-                  {{ order.fulfilment_last_error }}
-                </p>
-              </td>
-              <td class="px-4 py-3 text-xs text-mist-300">
-                <p>{{ order.provider_status || '—' }}</p>
-                <p class="text-mist-500">{{ order.provider_reference || '' }}</p>
-              </td>
-              <td class="px-4 py-3 text-xs" :class="order.customer_refund_state === 'manual' ? 'text-red-300' : 'text-mist-300'">
-                {{ order.customer_refund_state }}
-                <p v-if="order.customer_refund_reference" class="text-mist-500">{{ order.customer_refund_reference }}</p>
-              </td>
-              <td class="px-4 py-3">
-                <button
-                  v-if="order.status === 'paid'"
-                  type="button"
-                  class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 hover:bg-ink-800"
-                  @click="retryOrder(order.ref)"
+              <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div
+                  v-for="net in networks"
+                  :key="net.code"
+                  class="rounded-2xl border border-dash-700/70 bg-dash-850/50 p-3"
                 >
-                  Retry
-                </button>
-                <span v-else class="text-xs text-mist-500">—</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading orders…</p>
-          <p v-else class="text-xs text-mist-400">
-            Showing {{ data.orders.length }} of {{ pagination.orders ? pagination.orders.total : data.orders.length }} orders
-          </p>
-        </div>
-        <PaginationControls
-          v-if="pagination.orders"
-          :meta="pagination.orders"
-          @change="(page) => goToPage('orders', page)"
-        />
-      </div>
-
-      <div v-else-if="data && activeTab === 'users'" class="mt-8 space-y-4">
-        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
-          <h2 class="font-display text-lg font-bold text-mist-50">Users</h2>
-          <p class="mt-1 text-sm text-mist-300">
-            View customer accounts, orders, wallet balances and activity. Suspend an account to block login and dashboard access.
-          </p>
-          <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mist-400">
-            <span><strong class="num text-mist-200">{{ userCounts.total }}</strong> total</span>
-            <span><strong class="num text-mint-400">{{ userCounts.active }}</strong> active</span>
-            <span><strong class="num text-red-300">{{ userCounts.suspended }}</strong> suspended</span>
-            <span><strong class="num text-mist-200">{{ userCounts.admins }}</strong> admins</span>
-          </div>
-        </section>
-
-        <form class="rounded-2xl border border-ink-700 bg-ink-900/50 p-4" @submit.prevent="applyUserFilters">
-          <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_160px_auto]">
-            <input
-              v-model="userFilters.search"
-              type="search"
-              class="field"
-              placeholder="Search name, email or phone"
-              aria-label="Search users"
-            />
-            <select v-model="userFilters.role" class="field" aria-label="Filter by role">
-              <option value="all">All roles</option>
-              <option value="user">Users</option>
-              <option value="admin">Admins</option>
-            </select>
-            <select v-model="userFilters.status" class="field" aria-label="Filter by status">
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-            </select>
-            <div class="flex gap-2">
-              <button
-                type="submit"
-                class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
-              >
-                Filter
-              </button>
-              <button
-                type="button"
-                class="rounded-xl border border-ink-600 px-3 py-2.5 text-sm font-semibold text-mist-200 transition hover:bg-ink-800"
-                @click="resetUserFilters"
-              >
-                Reset
-              </button>
-            </div>
-          </div>
-        </form>
-
-        <div v-if="listLoading" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-400" role="status">
-          Loading users…
-        </div>
-        <div v-else-if="data.users.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-400">
-          No users match these filters.
-        </div>
-        <div v-else class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
-          <table class="w-full min-w-[1100px] text-left text-sm">
-            <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
-              <tr>
-                <th class="px-4 py-3">User</th>
-                <th class="px-4 py-3">Contact</th>
-                <th class="px-4 py-3">Role</th>
-                <th class="px-4 py-3">Account</th>
-                <th class="px-4 py-3">Orders</th>
-                <th class="px-4 py-3">Wallet</th>
-                <th class="px-4 py-3">Last login</th>
-                <th class="px-4 py-3">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-ink-700/70">
-              <tr v-for="user in data.users" :key="user.id">
-                <td class="px-4 py-3">
-                  <p class="font-semibold text-mist-50">{{ user.name }}</p>
-                  <p class="text-xs text-mist-500">#{{ user.id }} · joined {{ formatDateTime(user.created_at) }}</p>
-                </td>
-                <td class="px-4 py-3 text-xs text-mist-300">
-                  <p class="text-mist-200">{{ user.email }}</p>
-                  <p class="num mt-0.5">{{ user.phone || '—' }}</p>
-                </td>
-                <td class="px-4 py-3">
-                  <span
-                    class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    :class="user.role === 'admin' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : 'bg-ink-800 text-mist-300 ring-1 ring-ink-600'"
-                  >
-                    {{ user.role === 'admin' ? 'Admin' : 'User' }}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <span
-                    class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    :class="user.status === 'suspended' ? 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' : 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'"
-                  >
-                    {{ user.status === 'suspended' ? 'Suspended' : 'Active' }}
-                  </span>
-                  <p v-if="user.status === 'suspended' && user.suspended_at" class="mt-1 text-xs text-mist-500">
-                    {{ formatDateTime(user.suspended_at) }}
-                  </p>
-                  <p v-if="user.suspended_reason" class="mt-1 max-w-[180px] text-xs text-red-200" :title="user.suspended_reason">
-                    {{ user.suspended_reason }}
-                  </p>
-                </td>
-                <td class="px-4 py-3">
-                  <p class="num font-semibold text-mist-100">{{ user.orders_total }}</p>
-                  <p class="text-xs text-mist-500">{{ user.delivered_orders }} delivered · {{ user.failed_orders }} failed</p>
-                </td>
-                <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(user.wallet_balance_pesewas) }}</td>
-                <td class="px-4 py-3 text-xs text-mist-300">
-                  {{ user.last_login_at ? formatDateTime(user.last_login_at) : 'Never' }}
-                </td>
-                <td class="px-4 py-3">
-                  <div class="flex flex-wrap gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-white">{{ net.label }}</p>
+                    <span
+                      class="num text-xs"
+                      :class="net.visible === net.total ? 'text-mint-400' : net.visible === 0 ? 'text-mist-500' : 'text-sun-300'"
+                    >
+                      {{ net.visible }}/{{ net.total }} visible
+                    </span>
+                  </div>
+                  <div class="mt-3 flex gap-2">
                     <button
                       type="button"
-                      class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800"
-                      @click="openEditUser(user)"
+                      :disabled="loading || bulkLoading !== ''"
+                      class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                      @click="setVisibility(true, net.code)"
                     >
-                      Edit
+                      Show
                     </button>
                     <button
-                      v-if="user.role === 'admin'"
                       type="button"
-                      disabled
-                      class="cursor-not-allowed rounded-lg border border-ink-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
-                      title="Admin accounts cannot be suspended here"
+                      :disabled="loading || bulkLoading !== ''"
+                      class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-dash-800 disabled:opacity-60"
+                      @click="setVisibility(false, net.code)"
                     >
-                      Protected
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50"
-                      :class="user.status === 'suspended' ? 'bg-mint-400 text-ink-950 hover:bg-mint-400/80' : 'border border-red-400/50 text-red-200 hover:bg-red-400/10'"
-                      :disabled="Boolean(userActionLoading)"
-                      @click="toggleUserStatus(user)"
-                    >
-                      {{
-                        userActionLoading === `${user.id}:${user.status === 'suspended' ? 'active' : 'suspended'}`
-                          ? 'Saving…'
-                          : user.status === 'suspended'
-                            ? 'Reactivate'
-                            : 'Suspend'
-                      }}
+                      Hide
                     </button>
                   </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <PaginationControls
-          v-if="pagination.users"
-          :meta="pagination.users"
-          @change="(page) => goToPage('users', page)"
-        />
-      </div>
-
-      <div v-else-if="data && activeTab === 'refunds'" class="mt-8 space-y-4">
-        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
-          <h2 class="font-display text-lg font-bold text-mist-50">Order refunds</h2>
-          <p class="mt-1 text-sm text-mist-300">
-            Wallet refunds are credited automatically and cannot be sent manually. Direct MoMo refunds wait for an admin and are paid through Paystack Transfer API. Statuses are checked against Paystack.
-          </p>
-        </section>
-
-        <div v-if="!data.refunds || data.refunds.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-300">
-          No orders need a refund right now.
-        </div>
-
-        <ul v-else class="space-y-3">
-          <li
-            v-for="refund in data.refunds"
-            :key="refund.order_ref"
-            class="rounded-2xl border border-ink-700 bg-ink-900/60 p-4 sm:p-5"
-          >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <p class="num font-display text-lg font-bold text-sun-400">{{ refund.order_ref }}</p>
-                  <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundStatusInfo(refund.status).pillClass">
-                    {{ refundStatusInfo(refund.status).label }}
-                  </span>
-                  <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundMethodClass(refund)">
-                    {{ refund.method === 'wallet' ? 'Wallet · automatic' : 'Direct MoMo' }}
-                  </span>
                 </div>
-                <p class="mt-1 text-sm text-mist-300">
-                  {{ refund.customer_name }} · {{ refund.phone }} · {{ refund.network.toUpperCase() }} {{ refund.bundle_size }}
-                </p>
-                <p class="mt-0.5 text-xs text-mist-500">
-                  Order {{ refund.order_status }} · refund state {{ refund.order_refund_state }}
-                </p>
               </div>
-              <p class="num font-display text-lg font-bold text-mist-50">GHS {{ ghs(refund.amount_pesewas) }}</p>
+            </section>
+
+            <div class="dash-card overflow-x-auto">
+              <table class="w-full min-w-[900px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Bundle</th>
+                    <th class="px-4 py-3 font-semibold">Provider cost</th>
+                    <th class="px-4 py-3 font-semibold">Retail (GHS)</th>
+                    <th class="px-4 py-3 font-semibold">Margin</th>
+                    <th class="px-4 py-3 font-semibold">Provider package</th>
+                    <th class="px-4 py-3 font-semibold">Visible</th>
+                    <th class="px-4 py-3 font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-for="bundle in data.bundles" :key="bundle.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-white">{{ bundle.id }}</p>
+                      <p class="text-xs text-mist-400">{{ bundle.network }} · {{ bundle.size }} · {{ bundle.validity }}</p>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-200">
+                      {{ ghs(bundle.provider_price_minor) }}
+                      <p v-if="bundle.provider_price_updated_at" class="text-xs text-mist-500">{{ bundle.provider_price_updated_at }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <input
+                        v-model="edits[bundle.id].price"
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        class="w-24 rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-sm text-mist-50"
+                        :aria-label="`Retail price for ${bundle.id}`"
+                      />
+                    </td>
+                    <td class="num px-4 py-3">
+                      <span v-if="bundle.margin_pesewas !== null" :class="bundle.margin_pesewas <= 0 ? 'text-red-300' : 'text-mint-400'">
+                        +{{ ghs(bundle.margin_pesewas) }} ({{ bundle.margin_pct }}%)
+                      </span>
+                      <span v-else class="text-mist-500">Not mapped</span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <select
+                        v-model="mapEdits[bundle.id]"
+                        class="max-w-[210px] rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-xs text-mist-100"
+                        :aria-label="`Provider package for ${bundle.id}`"
+                      >
+                        <option value="">Unmapped</option>
+                        <option v-for="pkg in packagesFor(bundle)" :key="pkg.id" :value="pkg.id">
+                          #{{ pkg.id }} {{ pkg.name }} — {{ ghs(pkg.price_minor) }}
+                        </option>
+                      </select>
+                    </td>
+                    <td class="px-4 py-3">
+                      <label class="inline-flex items-center gap-2 text-xs text-mist-200">
+                        <input v-model="edits[bundle.id].active" type="checkbox" class="accent-sun-400" />
+                        <span :class="bundle.provider_sellable ? 'text-mint-400' : 'text-mist-500'">
+                          {{ bundle.provider_sellable ? 'Sellable' : 'Hidden' }}
+                        </span>
+                      </label>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 hover:bg-sun-300"
+                          @click="saveBundle(bundle)"
+                        >
+                          Save price
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 hover:bg-dash-800"
+                          @click="saveMapping(bundle)"
+                        >
+                          Map
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
-            <dl class="mt-4 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt class="text-mist-500 uppercase">Refund reference</dt>
-                <dd class="num mt-0.5 break-all text-mist-200">{{ refund.reference || '—' }}</dd>
-              </div>
-              <div>
-                <dt class="text-mist-500 uppercase">Paystack status</dt>
-                <dd class="mt-0.5 text-mist-200">{{ refund.gateway_status || '—' }}</dd>
-              </div>
-              <div>
-                <dt class="text-mist-500 uppercase">Transfer code</dt>
-                <dd class="num mt-0.5 break-all text-mist-200">{{ refund.transfer_code || '—' }}</dd>
-              </div>
-              <div>
-                <dt class="text-mist-500 uppercase">Attempts</dt>
-                <dd class="num mt-0.5 text-mist-200">{{ refund.attempts }}</dd>
-              </div>
-            </dl>
-
-            <p v-if="refund.gateway_response" class="mt-3 rounded-lg border border-ink-700 bg-ink-950/40 px-3 py-2 text-xs text-mist-300">
-              Paystack: {{ refund.gateway_response }}
-            </p>
-            <p v-if="refund.failure_reason" class="mt-2 rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200">
-              {{ refund.failure_reason }}
-            </p>
-
-            <div class="mt-4 flex flex-wrap items-center gap-2">
-              <template v-if="refund.method === 'wallet'">
-                <button
-                  type="button"
-                  disabled
-                  class="cursor-not-allowed rounded-lg border border-ink-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
-                  title="Wallet refunds are processed automatically"
-                >
-                  Automatic wallet refund
-                </button>
-                <span class="text-xs text-mist-400">Wallet refunds are credited automatically and cannot be sent manually.</span>
-              </template>
-
-              <template v-else>
-                <button
-                  v-if="refund.can_initiate"
-                  type="button"
-                  class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
-                  :disabled="Boolean(refundActionLoading)"
-                  @click="initiateRefund(refund)"
-                >
-                  {{
-                    refundActionLoading === `${refund.order_ref}:initiate`
-                      ? 'Starting transfer…'
-                      : refund.status === 'failed' || refund.status === 'manual'
-                        ? 'Retry refund transfer'
-                        : 'Initiate refund'
-                  }}
-                </button>
-                <button
-                  v-if="refund.reference"
-                  type="button"
-                  class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800 disabled:opacity-60"
-                  :disabled="Boolean(refundActionLoading)"
-                  @click="verifyRefund(refund)"
-                >
-                  {{ refundActionLoading === `${refund.order_ref}:verify` ? 'Checking Paystack…' : 'Check Paystack status' }}
-                </button>
-                <span v-if="refund.status === 'queued'" class="text-xs text-mist-400">
-                  Waiting for an admin to start the transfer.
-                </span>
-                <span v-else-if="refund.status === 'processing'" class="text-xs text-mist-400">
-                  Transfer submitted; status is refreshed from Paystack.
-                </span>
-              </template>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading bundles…</p>
+              <p v-else class="text-xs text-mist-400">
+                Showing {{ data.bundles.length }} of {{ pagination.bundles ? pagination.bundles.total : data.bundles.length }} bundles
+              </p>
             </div>
-          </li>
-        </ul>
+            <PaginationControls
+              v-if="pagination.bundles"
+              :meta="pagination.bundles"
+              @change="(page) => goToPage('bundles', page)"
+            />
+          </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading refunds…</p>
-          <p v-else class="text-xs text-mist-400">
-            Showing {{ data.refunds.length }} of {{ pagination.refunds ? pagination.refunds.total : data.refunds.length }} refunds
-          </p>
-        </div>
-        <PaginationControls
-          v-if="pagination.refunds"
-          :meta="pagination.refunds"
-          @change="(page) => goToPage('refunds', page)"
-        />
-      </div>
+          <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">
+            <div class="dash-card overflow-x-auto">
+              <table class="w-full min-w-[900px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Order</th>
+                    <th class="px-4 py-3 font-semibold">Customer</th>
+                    <th class="px-4 py-3 font-semibold">Amount</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Fulfilment</th>
+                    <th class="px-4 py-3 font-semibold">Provider</th>
+                    <th class="px-4 py-3 font-semibold">Refund</th>
+                    <th class="px-4 py-3 font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-if="!listLoading && data.orders.length === 0">
+                    <td colspan="8" class="px-4 py-10 text-center text-sm text-mist-400">No orders yet.</td>
+                  </tr>
+                  <tr v-for="order in data.orders" :key="order.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="num px-4 py-3 font-semibold text-white">{{ order.ref }}</td>
+                    <td class="px-4 py-3 text-mist-200">
+                      {{ order.customer_name }}
+                      <p class="text-xs text-mist-400">{{ order.phone }} · {{ order.bundle_size }}</p>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(order.amount_pesewas) }}</td>
+                    <td class="px-4 py-3 font-semibold capitalize" :class="statusClass(order.status)">{{ order.status }}</td>
+                    <td class="px-4 py-3 text-mist-300">
+                      {{ order.fulfilment_status }} ({{ order.fulfilment_attempts }})
+                      <p v-if="order.fulfilment_last_error" class="max-w-[220px] truncate text-xs text-red-300" :title="order.fulfilment_last_error">
+                        {{ order.fulfilment_last_error }}
+                      </p>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-mist-300">
+                      <p>{{ order.provider_status || '—' }}</p>
+                      <p class="text-mist-500">{{ order.provider_reference || '' }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs" :class="order.customer_refund_state === 'manual' ? 'text-red-300' : 'text-mist-300'">
+                      {{ order.customer_refund_state }}
+                      <p v-if="order.customer_refund_reference" class="text-mist-500">{{ order.customer_refund_reference }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <button
+                        v-if="order.status === 'paid'"
+                        type="button"
+                        class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 hover:bg-dash-800"
+                        @click="retryOrder(order.ref)"
+                      >
+                        Retry
+                      </button>
+                      <span v-else class="text-xs text-mist-500">—</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-      <div v-else-if="data" class="mt-6 space-y-3">
-        <div class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
-        <table class="w-full min-w-[700px] text-left text-sm">
-          <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
-            <tr>
-              <th class="px-4 py-3">ID</th>
-              <th class="px-4 py-3">Network</th>
-              <th class="px-4 py-3">Package</th>
-              <th class="px-4 py-3">Cost</th>
-              <th class="px-4 py-3">Sellable</th>
-              <th class="px-4 py-3">Updated</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-ink-700/70">
-            <tr v-for="pkg in data.packages" :key="pkg.id">
-              <td class="px-4 py-3 text-mist-200">#{{ pkg.id }}</td>
-              <td class="px-4 py-3 text-mist-200">{{ pkg.network_code }}</td>
-              <td class="px-4 py-3 text-mist-50">{{ pkg.name }} <span class="text-xs text-mist-400">({{ pkg.size_label }})</span></td>
-              <td class="px-4 py-3 text-mist-200">GHS {{ ghs(pkg.price_minor) }}</td>
-              <td class="px-4 py-3" :class="pkg.sellable ? 'text-mint-400' : 'text-red-300'">{{ pkg.sellable ? 'Yes' : 'No' }}</td>
-              <td class="px-4 py-3 text-xs text-mist-400">{{ pkg.synced_at }}</td>
-            </tr>
-          </tbody>
-        </table>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading packages…</p>
-          <p v-else class="text-xs text-mist-400">
-            Showing {{ data.packages.length }} of {{ pagination.packages ? pagination.packages.total : data.packages.length }} packages
-          </p>
-        </div>
-        <PaginationControls
-          v-if="pagination.packages"
-          :meta="pagination.packages"
-          @change="(page) => goToPage('packages', page)"
-        />
-      </div>
-        </main>
-      </div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading orders…</p>
+              <p v-else class="text-xs text-mist-400">
+                Showing {{ data.orders.length }} of {{ pagination.orders ? pagination.orders.total : data.orders.length }} orders
+              </p>
+            </div>
+            <PaginationControls
+              v-if="pagination.orders"
+              :meta="pagination.orders"
+              @change="(page) => goToPage('orders', page)"
+            />
+          </div>
+
+          <div v-else-if="activeTab === 'users'" class="mt-6 space-y-4">
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">Customer accounts</h2>
+                  <p class="mt-1 text-sm text-mist-300">
+                    Suspend an account to block login and dashboard access.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-mist-400">
+                  <span><strong class="num text-mist-100">{{ userCounts.total }}</strong> total</span>
+                  <span><strong class="num text-mint-400">{{ userCounts.active }}</strong> active</span>
+                  <span><strong class="num text-red-300">{{ userCounts.suspended }}</strong> suspended</span>
+                  <span><strong class="num text-mist-100">{{ userCounts.admins }}</strong> admins</span>
+                </div>
+              </div>
+
+              <form class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_160px_auto]" @submit.prevent="applyUserFilters">
+                <input
+                  v-model="userFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Search name, email or phone"
+                  aria-label="Search users"
+                />
+                <select v-model="userFilters.role" class="field" aria-label="Filter by role">
+                  <option value="all">All roles</option>
+                  <option value="user">Users</option>
+                  <option value="admin">Admins</option>
+                </select>
+                <select v-model="userFilters.status" class="field" aria-label="Filter by status">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+                <div class="flex gap-2">
+                  <button
+                    type="submit"
+                    class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+                  >
+                    Filter
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl border border-dash-600 px-3 py-2.5 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
+                    @click="resetUserFilters"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <div v-if="listLoading" class="dash-card p-8 text-center text-sm text-mist-400" role="status">
+              Loading users…
+            </div>
+            <div v-else-if="data.users.length === 0" class="dash-card p-8 text-center text-sm text-mist-400">
+              No users match these filters.
+            </div>
+            <div v-else class="dash-card overflow-x-auto">
+              <table class="w-full min-w-[1100px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">User</th>
+                    <th class="px-4 py-3 font-semibold">Contact</th>
+                    <th class="px-4 py-3 font-semibold">Role</th>
+                    <th class="px-4 py-3 font-semibold">Account</th>
+                    <th class="px-4 py-3 font-semibold">Orders</th>
+                    <th class="px-4 py-3 font-semibold">Wallet</th>
+                    <th class="px-4 py-3 font-semibold">Last login</th>
+                    <th class="px-4 py-3 font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-for="user in data.users" :key="user.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="px-4 py-3">
+                      <p class="font-semibold text-white">{{ user.name }}</p>
+                      <p class="text-xs text-mist-500">#{{ user.id }} · joined {{ formatDateTime(user.created_at) }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-mist-300">
+                      <p class="text-mist-200">{{ user.email }}</p>
+                      <p class="num mt-0.5">{{ user.phone || '—' }}</p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        :class="user.role === 'admin' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'"
+                      >
+                        {{ user.role === 'admin' ? 'Admin' : 'User' }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        :class="user.status === 'suspended' ? 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' : 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'"
+                      >
+                        {{ user.status === 'suspended' ? 'Suspended' : 'Active' }}
+                      </span>
+                      <p v-if="user.status === 'suspended' && user.suspended_at" class="mt-1 text-xs text-mist-500">
+                        {{ formatDateTime(user.suspended_at) }}
+                      </p>
+                      <p v-if="user.suspended_reason" class="mt-1 max-w-[180px] text-xs text-red-200" :title="user.suspended_reason">
+                        {{ user.suspended_reason }}
+                      </p>
+                    </td>
+                    <td class="px-4 py-3">
+                      <p class="num font-semibold text-mist-100">{{ user.orders_total }}</p>
+                      <p class="num text-xs text-mist-500">{{ user.delivered_orders }} delivered · {{ user.failed_orders }} failed</p>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(user.wallet_balance_pesewas) }}</td>
+                    <td class="px-4 py-3 text-xs text-mist-300">
+                      {{ user.last_login_at ? formatDateTime(user.last_login_at) : 'Never' }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-dash-800"
+                          @click="openEditUser(user)"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          v-if="user.role === 'admin'"
+                          type="button"
+                          disabled
+                          class="cursor-not-allowed rounded-lg border border-dash-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
+                          title="Admin accounts cannot be suspended here"
+                        >
+                          Protected
+                        </button>
+                        <button
+                          v-else
+                          type="button"
+                          class="rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50"
+                          :class="user.status === 'suspended' ? 'bg-mint-400 text-ink-950 hover:bg-mint-400/80' : 'border border-red-400/50 text-red-200 hover:bg-red-400/10'"
+                          :disabled="Boolean(userActionLoading)"
+                          @click="toggleUserStatus(user)"
+                        >
+                          {{
+                            userActionLoading === `${user.id}:${user.status === 'suspended' ? 'active' : 'suspended'}`
+                              ? 'Saving…'
+                              : user.status === 'suspended'
+                                ? 'Reactivate'
+                                : 'Suspend'
+                          }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <PaginationControls
+              v-if="pagination.users"
+              :meta="pagination.users"
+              @change="(page) => goToPage('users', page)"
+            />
+          </div>
+
+          <div v-else-if="activeTab === 'refunds'" class="mt-6 space-y-4">
+            <section class="dash-card p-5">
+              <h2 class="font-display text-lg font-bold text-white">Order refunds</h2>
+              <p class="mt-1 text-sm text-mist-300">
+                Wallet refunds are credited automatically and cannot be sent manually. Direct MoMo refunds wait for an admin and are paid through Paystack Transfer API. Statuses are checked against Paystack.
+              </p>
+            </section>
+
+            <div v-if="!data.refunds || data.refunds.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
+              No orders need a refund right now.
+            </div>
+
+            <ul v-else class="space-y-3">
+              <li
+                v-for="refund in data.refunds"
+                :key="refund.order_ref"
+                class="dash-card p-4 sm:p-5"
+              >
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="num font-display text-lg font-bold text-sun-400">{{ refund.order_ref }}</p>
+                      <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundStatusInfo(refund.status).pillClass">
+                        {{ refundStatusInfo(refund.status).label }}
+                      </span>
+                      <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="refundMethodClass(refund)">
+                        {{ refund.method === 'wallet' ? 'Wallet · automatic' : 'Direct MoMo' }}
+                      </span>
+                    </div>
+                    <p class="mt-1 text-sm text-mist-300">
+                      {{ refund.customer_name }} · {{ refund.phone }} · {{ refund.network.toUpperCase() }} {{ refund.bundle_size }}
+                    </p>
+                    <p class="mt-0.5 text-xs text-mist-500">
+                      Order {{ refund.order_status }} · refund state {{ refund.order_refund_state }}
+                    </p>
+                  </div>
+                  <p class="num font-display text-lg font-bold text-white">GHS {{ ghs(refund.amount_pesewas) }}</p>
+                </div>
+
+                <dl class="mt-4 grid gap-2 rounded-2xl border border-dash-700/70 bg-dash-850/40 p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <dt class="text-mist-500 uppercase">Refund reference</dt>
+                    <dd class="num mt-0.5 break-all text-mist-200">{{ refund.reference || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-mist-500 uppercase">Paystack status</dt>
+                    <dd class="mt-0.5 text-mist-200">{{ refund.gateway_status || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-mist-500 uppercase">Transfer code</dt>
+                    <dd class="num mt-0.5 break-all text-mist-200">{{ refund.transfer_code || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-mist-500 uppercase">Attempts</dt>
+                    <dd class="num mt-0.5 text-mist-200">{{ refund.attempts }}</dd>
+                  </div>
+                </dl>
+
+                <p v-if="refund.gateway_response" class="mt-3 rounded-xl border border-dash-700 bg-dash-950/40 px-3 py-2 text-xs text-mist-300">
+                  Paystack: {{ refund.gateway_response }}
+                </p>
+                <p v-if="refund.failure_reason" class="mt-2 rounded-xl border border-red-400/30 bg-red-400/10 px-3 py-2 text-xs text-red-200">
+                  {{ refund.failure_reason }}
+                </p>
+
+                <div class="mt-4 flex flex-wrap items-center gap-2">
+                  <template v-if="refund.method === 'wallet'">
+                    <button
+                      type="button"
+                      disabled
+                      class="cursor-not-allowed rounded-lg border border-dash-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
+                      title="Wallet refunds are processed automatically"
+                    >
+                      Automatic wallet refund
+                    </button>
+                    <span class="text-xs text-mist-400">Wallet refunds are credited automatically and cannot be sent manually.</span>
+                  </template>
+
+                  <template v-else>
+                    <button
+                      v-if="refund.can_initiate"
+                      type="button"
+                      class="rounded-lg bg-sun-400 px-3 py-1.5 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                      :disabled="Boolean(refundActionLoading)"
+                      @click="initiateRefund(refund)"
+                    >
+                      {{
+                        refundActionLoading === `${refund.order_ref}:initiate`
+                          ? 'Starting transfer…'
+                          : refund.status === 'failed' || refund.status === 'manual'
+                            ? 'Retry refund transfer'
+                            : 'Initiate refund'
+                      }}
+                    </button>
+                    <button
+                      v-if="refund.reference"
+                      type="button"
+                      class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-dash-800 disabled:opacity-60"
+                      :disabled="Boolean(refundActionLoading)"
+                      @click="verifyRefund(refund)"
+                    >
+                      {{ refundActionLoading === `${refund.order_ref}:verify` ? 'Checking Paystack…' : 'Check Paystack status' }}
+                    </button>
+                    <span v-if="refund.status === 'queued'" class="text-xs text-mist-400">
+                      Waiting for an admin to start the transfer.
+                    </span>
+                    <span v-else-if="refund.status === 'processing'" class="text-xs text-mist-400">
+                      Transfer submitted; status is refreshed from Paystack.
+                    </span>
+                  </template>
+                </div>
+              </li>
+            </ul>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading refunds…</p>
+              <p v-else class="text-xs text-mist-400">
+                Showing {{ data.refunds.length }} of {{ pagination.refunds ? pagination.refunds.total : data.refunds.length }} refunds
+              </p>
+            </div>
+            <PaginationControls
+              v-if="pagination.refunds"
+              :meta="pagination.refunds"
+              @change="(page) => goToPage('refunds', page)"
+            />
+          </div>
+
+          <div v-else-if="activeTab === 'packages'" class="mt-6 space-y-4">
+            <div class="dash-card overflow-x-auto">
+              <table class="w-full min-w-[700px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">ID</th>
+                    <th class="px-4 py-3 font-semibold">Network</th>
+                    <th class="px-4 py-3 font-semibold">Package</th>
+                    <th class="px-4 py-3 font-semibold">Cost</th>
+                    <th class="px-4 py-3 font-semibold">Sellable</th>
+                    <th class="px-4 py-3 font-semibold">Updated</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-dash-700/50">
+                  <tr v-if="!listLoading && data.packages.length === 0">
+                    <td colspan="6" class="px-4 py-10 text-center text-sm text-mist-400">No provider packages yet.</td>
+                  </tr>
+                  <tr v-for="pkg in data.packages" :key="pkg.id" class="transition-colors hover:bg-dash-850/40">
+                    <td class="num px-4 py-3 text-mist-200">#{{ pkg.id }}</td>
+                    <td class="px-4 py-3 text-mist-200">{{ pkg.network_code }}</td>
+                    <td class="px-4 py-3 text-white">{{ pkg.name }} <span class="text-xs text-mist-400">({{ pkg.size_label }})</span></td>
+                    <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(pkg.price_minor) }}</td>
+                    <td class="px-4 py-3" :class="pkg.sellable ? 'text-mint-400' : 'text-red-300'">{{ pkg.sellable ? 'Yes' : 'No' }}</td>
+                    <td class="px-4 py-3 text-xs text-mist-400">{{ pkg.synced_at }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p v-if="listLoading" class="text-xs text-mist-400" role="status">Loading packages…</p>
+              <p v-else class="text-xs text-mist-400">
+                Showing {{ data.packages.length }} of {{ pagination.packages ? pagination.packages.total : data.packages.length }} packages
+              </p>
+            </div>
+            <PaginationControls
+              v-if="pagination.packages"
+              :meta="pagination.packages"
+              @change="(page) => goToPage('packages', page)"
+            />
+          </div>
+        </template>
+      </main>
     </div>
 
     <Teleport to="body">
-      <div v-if="mobileMenuOpen" class="fixed inset-0 z-50 lg:hidden">
-        <div class="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" @click="mobileMenuOpen = false"></div>
-        <aside
-          id="admin-sidebar"
-          class="absolute top-0 right-0 flex h-full w-72 max-w-[85vw] flex-col border-l border-ink-700 bg-ink-900 shadow-2xl"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Admin menu"
-        >
-          <div class="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-4">
-            <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home" @click="mobileMenuOpen = false">
-              <BrandLogo />
-            </RouterLink>
-            <button
-              type="button"
-              class="grid size-9 shrink-0 place-items-center rounded-lg text-mist-300 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-              aria-label="Close admin menu"
-              @click="mobileMenuOpen = false"
-            >
-              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-3 border-b border-ink-700 px-4 py-4">
-            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-sun-400 font-display text-sm font-bold text-ink-950">
-              {{ adminInitials }}
-            </span>
-            <div class="min-w-0">
-              <p class="truncate text-sm font-semibold text-mist-50">{{ adminUser.name }}</p>
-              <p class="truncate text-xs text-mist-400">{{ adminUser.email }}</p>
+      <Transition name="drawer">
+        <div v-if="mobileMenuOpen" class="fixed inset-0 z-50 lg:hidden">
+          <div class="absolute inset-0 bg-dash-950/70 backdrop-blur-sm" @click="mobileMenuOpen = false"></div>
+          <aside
+            id="admin-sidebar"
+            class="absolute top-0 right-0 flex h-full w-[300px] max-w-[86vw] flex-col border-l border-dash-700/70 bg-dash-900 shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin menu"
+          >
+            <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+              <h2 class="font-display text-xl font-bold text-white">Menu</h2>
+              <button
+                type="button"
+                class="grid size-9 shrink-0 place-items-center rounded-xl bg-dash-800/80 text-mist-200 transition-colors duration-150 hover:bg-dash-800 hover:text-white"
+                aria-label="Close admin menu"
+                @click="mobileMenuOpen = false"
+              >
+                <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
             </div>
-          </div>
 
-          <nav class="flex-1 space-y-1 overflow-y-auto p-3">
-            <button
-              v-for="tab in adminTabs"
-              :key="tab.id"
-              type="button"
-              class="flex w-full items-center rounded-xl px-3 py-3 text-left text-sm font-medium transition-colors duration-150"
-              :class="activeTab === tab.id ? 'bg-sun-400 text-ink-950 font-bold' : 'text-mist-200 hover:bg-ink-800 hover:text-mist-50'"
-              @click="selectAdminTab(tab.id)"
-            >
-              {{ tab.label }}
-            </button>
-          </nav>
+            <div class="flex-1 overflow-y-auto px-4 pb-4">
+              <div class="flex items-center gap-3 rounded-2xl border border-dash-700/70 bg-dash-850/60 p-3">
+                <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-aqua-500/20 font-display text-sm font-bold text-aqua-200">
+                  {{ adminInitials }}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-sm font-semibold text-white">{{ adminUser.name }}</p>
+                  <p class="truncate text-xs text-mist-400">Admin console</p>
+                </div>
+              </div>
 
-          <div class="border-t border-ink-700 p-3">
-            <button
-              type="button"
-              class="w-full rounded-xl border border-ink-600 px-3 py-3 text-left text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800 hover:text-mist-50"
-              @click="signOut"
-            >
-              Sign out
-            </button>
-          </div>
-        </aside>
-      </div>
+              <p class="mt-5 px-1 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Manage</p>
+              <nav class="mt-1.5 space-y-1">
+                <button
+                  v-for="tab in adminTabs"
+                  :key="tab.id"
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-2xl px-1 py-2 text-left text-sm font-semibold transition-colors duration-150"
+                  :class="activeTab === tab.id ? 'text-white' : 'text-mist-200 hover:text-white'"
+                  :aria-current="activeTab === tab.id ? 'page' : undefined"
+                  @click="selectAdminTab(tab.id)"
+                >
+                  <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="tab.tile">
+                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
+                    </svg>
+                  </span>
+                  <span class="flex-1">{{ tab.label }}</span>
+                  <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </button>
+              </nav>
+
+              <RouterLink
+                to="/dashboard"
+                class="mt-4 flex items-center gap-3 rounded-2xl px-1 py-2 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:text-white"
+                @click="mobileMenuOpen = false"
+              >
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#17345c] text-[#4da3ff]">
+                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />
+                  </svg>
+                </span>
+                Customer view
+              </RouterLink>
+
+              <button
+                type="button"
+                class="mt-2 flex w-full items-center gap-3 rounded-2xl px-1 py-2 text-left text-sm font-semibold text-mist-200 transition-colors duration-150 hover:text-white"
+                @click="signOut"
+              >
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#4a1d2c] text-[#fda4af]">
+                  <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4" />
+                    <path d="M15 8l4 4-4 4" />
+                    <path d="M19 12H9" />
+                  </svg>
+                </span>
+                Sign out
+              </button>
+            </div>
+          </aside>
+        </div>
+      </Transition>
     </Teleport>
 
     <Teleport to="body">
       <div
         v-if="editingUser"
-        class="fixed inset-0 z-50 grid place-items-center bg-ink-950/80 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-50 grid place-items-center bg-dash-950/80 p-4 backdrop-blur-sm"
         @click.self="closeEditUser"
       >
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-user-title"
-          class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-6"
+          class="dash-scope max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-dash-700 bg-dash-900 p-6"
         >
           <div class="flex items-start justify-between gap-4">
             <div>
-              <h2 id="edit-user-title" class="font-display text-xl font-bold text-mist-50">Edit user</h2>
+              <h2 id="edit-user-title" class="font-display text-xl font-bold text-white">Edit user</h2>
               <p class="mt-1 text-xs text-mist-400">Account #{{ editingUser.id }} · {{ editingUser.role === 'admin' ? 'Admin' : 'User' }}</p>
             </div>
             <button
               type="button"
-              class="grid size-9 place-items-center rounded-lg text-mist-400 transition hover:bg-ink-800 hover:text-mist-50"
+              class="grid size-9 place-items-center rounded-xl bg-dash-800/80 text-mist-300 transition hover:bg-dash-800 hover:text-white"
               aria-label="Close edit user"
               @click="closeEditUser"
             >
@@ -1347,7 +1457,7 @@ onMounted(load)
               </button>
               <button
                 type="button"
-                class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition hover:bg-ink-800"
+                class="rounded-xl border border-dash-600 px-4 py-3 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
                 @click="closeEditUser"
               >
                 Cancel
@@ -1359,3 +1469,22 @@ onMounted(load)
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.drawer-enter-active,
+.drawer-leave-active {
+  transition: opacity 0.2s ease;
+}
+.drawer-enter-active aside,
+.drawer-leave-active aside {
+  transition: transform 0.22s ease;
+}
+.drawer-enter-from,
+.drawer-leave-to {
+  opacity: 0;
+}
+.drawer-enter-from aside,
+.drawer-leave-to aside {
+  transform: translateX(100%);
+}
+</style>
