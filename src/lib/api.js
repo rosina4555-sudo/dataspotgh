@@ -205,6 +205,12 @@ export const api = {
   adminUpdateUserStatus(token, id, payload) {
     return request(`/api/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: payload, token })
   },
+  adminAdjustUserWallet(token, id, payload) {
+    return request(`/api/admin/users/${encodeURIComponent(id)}/wallet`, { method: 'POST', body: payload, token })
+  },
+  adminAdjustAgentWallet(token, id, payload) {
+    return request(`/api/admin/agents/${encodeURIComponent(id)}/wallet`, { method: 'POST', body: payload, token })
+  },
   adminBulkVisibility(token, patch) {
     return request('/api/admin/bundles/visibility', { method: 'PATCH', body: patch, token })
   },

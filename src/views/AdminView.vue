@@ -111,6 +111,10 @@ const editUserForm = reactive({ name: '', email: '', phone: '' })
 const editUserErrors = reactive({ name: '', email: '', phone: '' })
 const editUserSaving = ref(false)
 const editUserError = ref('')
+const walletModal = ref(null)
+const walletForm = reactive({ direction: 'credit', amount: '', note: '' })
+const walletSaving = ref(false)
+const walletError = ref('')
 const refundActionLoading = ref('')
 
 const REFUND_STATUS = {
@@ -687,6 +691,72 @@ async function saveUserEdits() {
     editUserError.value = error.message
   } finally {
     editUserSaving.value = false
+  }
+}
+
+function openWalletModal(kind, target) {
+  walletModal.value = { kind, target }
+  walletForm.direction = 'credit'
+  walletForm.amount = ''
+  walletForm.note = ''
+  walletError.value = ''
+}
+
+function closeWalletModal() {
+  if (walletSaving.value) return
+  walletModal.value = null
+}
+
+const walletModalBalance = computed(() => {
+  const modal = walletModal.value
+  if (!modal) return 0
+  return modal.kind === 'user'
+    ? Number(modal.target.wallet_balance_pesewas ?? 0)
+    : Number(modal.target.balancePesewas ?? 0)
+})
+
+async function saveWalletAdjustment() {
+  if (!walletModal.value || walletSaving.value) return
+  const amountNumber = Number(walletForm.amount)
+  if (!Number.isFinite(amountNumber) || amountNumber <= 0) {
+    walletError.value = 'Enter an amount greater than zero.'
+    return
+  }
+  const amountPesewas = Math.round(amountNumber * 100)
+  if (amountPesewas < 1 || amountPesewas > 10000000) {
+    walletError.value = 'Enter an amount between GHS 0.01 and GHS 100,000.'
+    return
+  }
+  const modal = walletModal.value
+  const payload = {
+    direction: walletForm.direction,
+    amount_pesewas: amountPesewas,
+    note: walletForm.note.trim(),
+  }
+  walletSaving.value = true
+  walletError.value = ''
+  try {
+    const session = getSession()
+    const result = modal.kind === 'user'
+      ? await api.adminAdjustUserWallet(session.token, modal.target.id, payload)
+      : await api.adminAdjustAgentWallet(session.token, modal.target.id, payload)
+    const verb = payload.direction === 'credit' ? 'Credited' : 'Debited'
+    const balance = modal.kind === 'user'
+      ? result.wallet?.balance_pesewas
+      : result.wallet?.balancePesewas
+    modal.target.wallet_balance_pesewas = balance
+    if (modal.kind === 'agent') modal.target.balancePesewas = balance
+    walletModal.value = null
+    actionSuccess.value = `${verb} GHS ${ghs(amountPesewas)} ${payload.direction === 'credit' ? 'to' : 'from'} ${modal.target.name}'s ${modal.kind === 'agent' ? 'agent wallet' : 'wallet'}. New balance: GHS ${ghs(balance)}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    walletError.value = error.message
+  } finally {
+    walletSaving.value = false
   }
 }
 
@@ -1435,7 +1505,16 @@ onMounted(load)
                       <p class="num font-semibold text-mist-100">{{ user.orders_total }}</p>
                       <p class="num text-xs text-mist-500">{{ user.delivered_orders }} delivered · {{ user.failed_orders }} failed</p>
                     </td>
-                    <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(user.wallet_balance_pesewas) }}</td>
+                    <td class="px-4 py-3">
+                      <p class="num text-mist-100">GHS {{ ghs(user.wallet_balance_pesewas) }}</p>
+                      <button
+                        type="button"
+                        class="mt-1.5 rounded-lg border border-dash-600 px-2.5 py-1 text-xs font-semibold text-mist-200 transition hover:bg-dash-800"
+                        @click="openWalletModal('user', user)"
+                      >
+                        Credit / debit
+                      </button>
+                    </td>
                     <td class="px-4 py-3 text-xs text-mist-300">
                       {{ user.last_login_at ? formatDateTime(user.last_login_at) : 'Never' }}
                     </td>
@@ -1742,11 +1821,12 @@ onMounted(load)
                     <th class="px-4 py-3 font-semibold">Revenue</th>
                     <th class="px-4 py-3 font-semibold">Profit</th>
                     <th class="px-4 py-3 font-semibold">Balance</th>
+                    <th class="px-4 py-3 font-semibold">Wallet</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-dash-700/50">
                   <tr v-if="!listLoading && data.agents.length === 0">
-                    <td colspan="7" class="px-4 py-10 text-center text-sm text-mist-400">No agents yet.</td>
+                    <td colspan="8" class="px-4 py-10 text-center text-sm text-mist-400">No agents yet.</td>
                   </tr>
                   <tr v-for="agent in data.agents" :key="agent.id" class="transition-colors hover:bg-dash-850/40">
                     <td class="px-4 py-3 text-xs text-mist-200">
@@ -1772,6 +1852,15 @@ onMounted(load)
                     <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(agent.revenuePesewas) }}</td>
                     <td class="num px-4 py-3 text-mint-400">GHS {{ ghs(agent.profitPesewas) }}</td>
                     <td class="num px-4 py-3" :class="agent.balancePesewas < 0 ? 'text-red-300' : 'text-mist-200'">GHS {{ ghs(agent.balancePesewas) }}</td>
+                    <td class="px-4 py-3">
+                      <button
+                        type="button"
+                        class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-dash-800"
+                        @click="openWalletModal('agent', agent)"
+                      >
+                        Credit / debit
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -2131,6 +2220,117 @@ onMounted(load)
                 type="button"
                 class="rounded-xl border border-dash-600 px-4 py-3 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
                 @click="closeEditUser"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="walletModal"
+        class="fixed inset-0 z-50 grid place-items-center bg-dash-950/80 p-4 backdrop-blur-sm"
+        @click.self="closeWalletModal"
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wallet-modal-title"
+          class="dash-scope max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-dash-700 bg-dash-900 p-6"
+        >
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="wallet-modal-title" class="font-display text-xl font-bold text-white">
+                {{ walletModal.kind === 'agent' ? 'Agent wallet credit / debit' : 'Wallet credit / debit' }}
+              </h2>
+              <p class="mt-1 text-xs text-mist-400">
+                {{ walletModal.target.name }} · Current balance GHS {{ ghs(walletModalBalance) }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="grid size-9 place-items-center rounded-xl bg-dash-800/80 text-mist-300 transition hover:bg-dash-800 hover:text-white"
+              aria-label="Close wallet adjustment"
+              @click="closeWalletModal"
+            >
+              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <form class="mt-5 space-y-4" novalidate @submit.prevent="saveWalletAdjustment">
+            <div>
+              <p class="block text-sm font-medium text-mist-200">Action</p>
+              <div class="mt-1.5 grid grid-cols-2 gap-2">
+                <button
+                  v-for="option in [{ value: 'credit', label: 'Credit (add money)' }, { value: 'debit', label: 'Debit (remove money)' }]"
+                  :key="option.value"
+                  type="button"
+                  class="rounded-xl border px-3 py-2.5 text-sm font-semibold transition"
+                  :class="walletForm.direction === option.value ? 'border-sun-400 bg-sun-400/15 text-sun-200' : 'border-dash-600 text-mist-300 hover:bg-dash-800'"
+                  :aria-pressed="walletForm.direction === option.value"
+                  @click="walletForm.direction = option.value; walletError = ''"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label for="wallet-amount" class="block text-sm font-medium text-mist-200">Amount (GHS)</label>
+              <input
+                id="wallet-amount"
+                v-model="walletForm.amount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputmode="decimal"
+                class="field num mt-1.5"
+                placeholder="0.00"
+                @input="walletError = ''"
+              />
+            </div>
+
+            <div>
+              <label for="wallet-note" class="block text-sm font-medium text-mist-200">Note (optional)</label>
+              <input
+                id="wallet-note"
+                v-model="walletForm.note"
+                type="text"
+                maxlength="200"
+                class="field mt-1.5"
+                placeholder="Reason for this adjustment"
+                @input="walletError = ''"
+              />
+            </div>
+
+            <p v-if="walletModal.kind === 'agent' && walletForm.direction === 'debit'" class="rounded-xl border border-sun-500/40 bg-sun-400/10 px-3.5 py-3 text-xs text-sun-200">
+              An agent wallet can go below zero. A negative balance blocks withdrawals.
+            </p>
+            <p v-if="walletModal.kind === 'user' && walletForm.direction === 'debit'" class="rounded-xl border border-sun-500/40 bg-sun-400/10 px-3.5 py-3 text-xs text-sun-200">
+              A customer wallet cannot go below zero.
+            </p>
+
+            <p v-if="walletError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
+              {{ walletError }}
+            </p>
+
+            <div class="flex flex-col gap-3 sm:flex-row">
+              <button
+                type="submit"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                :disabled="walletSaving"
+              >
+                {{ walletSaving ? 'Saving…' : walletForm.direction === 'credit' ? 'Credit wallet' : 'Debit wallet' }}
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-dash-600 px-4 py-3 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
+                @click="closeWalletModal"
               >
                 Cancel
               </button>
