@@ -24,7 +24,7 @@ onMounted(async () => {
       <RouterView />
     </main>
     <SiteFooter v-if="!appLayout && !bareLayout" />
-    <TrackOrder v-if="!appLayout" />
+    <TrackOrder />
     <WhatsAppButton
       v-if="!appLayout && !bareLayout"
       :phone="supportPhone"
