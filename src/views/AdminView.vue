@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
+import { formatDateTime } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
@@ -16,12 +17,21 @@ const activeTab = ref('bundles')
 const data = ref(null)
 const listLoading = ref(false)
 const packageOptions = ref([])
-const pagination = reactive({ bundles: null, orders: null, refunds: null, packages: null })
-const pages = reactive({ bundles: 1, orders: 1, refunds: 1, packages: 1 })
+const pagination = reactive({ bundles: null, orders: null, users: null, refunds: null, packages: null })
+const pages = reactive({ bundles: 1, orders: 1, users: 1, refunds: 1, packages: 1 })
+const userFilters = reactive({ search: '', role: 'all', status: 'all' })
+const userCounts = ref({ total: 0, active: 0, suspended: 0, admins: 0 })
+const userActionLoading = ref('')
+const editingUser = ref(null)
+const editUserForm = reactive({ name: '', email: '', phone: '' })
+const editUserErrors = reactive({ name: '', email: '', phone: '' })
+const editUserSaving = ref(false)
+const editUserError = ref('')
 
 const adminTabs = [
   { id: 'bundles', label: 'Bundles & pricing' },
   { id: 'orders', label: 'Orders' },
+  { id: 'users', label: 'Users' },
   { id: 'refunds', label: 'Refunds' },
   { id: 'packages', label: 'Provider packages' },
 ]
@@ -134,6 +144,16 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'refunds') {
       result = await api.adminRefunds(session.token, pageNumber, 10)
       data.value.refunds = result.refunds ?? []
+    } else if (tab === 'users') {
+      result = await api.adminUsers(session.token, {
+        page: pageNumber,
+        perPage: 10,
+        search: userFilters.search.trim(),
+        role: userFilters.role,
+        status: userFilters.status,
+      })
+      data.value.users = result.users ?? []
+      userCounts.value = result.counts ?? userCounts.value
     } else {
       result = await api.adminPackages(session.token, pageNumber, 10)
       data.value.packages = result.packages ?? []
@@ -166,6 +186,7 @@ async function refreshAfterAction() {
       ...overview,
       bundles: data.value?.bundles ?? [],
       orders: data.value?.orders ?? [],
+      users: data.value?.users ?? [],
       refunds: data.value?.refunds ?? [],
       packages: data.value?.packages ?? [],
     }
@@ -199,6 +220,7 @@ async function load() {
       ...overview,
       bundles: [],
       orders: [],
+      users: [],
       refunds: [],
       packages: [],
     }
@@ -323,6 +345,85 @@ async function verifyRefund(refund) {
     actionError.value = error.message
   } finally {
     refundActionLoading.value = ''
+  }
+}
+
+function applyUserFilters() {
+  pages.users = 1
+  loadTab('users', 1)
+}
+
+function resetUserFilters() {
+  userFilters.search = ''
+  userFilters.role = 'all'
+  userFilters.status = 'all'
+  applyUserFilters()
+}
+
+async function toggleUserStatus(user) {
+  if (user.role === 'admin' || userActionLoading.value) return
+  const next = user.status === 'suspended' ? 'active' : 'suspended'
+  userActionLoading.value = `${user.id}:${next}`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    await api.adminUpdateUserStatus(getSession().token, user.id, { status: next })
+    actionSuccess.value = `${user.name} ${next === 'suspended' ? 'suspended' : 'reactivated'}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    userActionLoading.value = ''
+  }
+}
+
+function openEditUser(user) {
+  editingUser.value = user
+  editUserForm.name = user.name
+  editUserForm.email = user.email
+  editUserForm.phone = user.phone
+  editUserErrors.name = ''
+  editUserErrors.email = ''
+  editUserErrors.phone = ''
+  editUserError.value = ''
+}
+
+function closeEditUser() {
+  if (editUserSaving.value) return
+  editingUser.value = null
+}
+
+async function saveUserEdits() {
+  if (!editingUser.value || editUserSaving.value) return
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  editUserErrors.name = editUserForm.name.trim().length >= 2 ? '' : 'Enter a valid name.'
+  editUserErrors.email = emailPattern.test(editUserForm.email.trim()) ? '' : 'Enter a valid email address.'
+  editUserErrors.phone = /^0\d{9}$/.test(String(editUserForm.phone).replace(/\D/g, '')) ? '' : 'Enter a valid 10-digit phone number.'
+  editUserError.value = ''
+  if (editUserErrors.name || editUserErrors.email || editUserErrors.phone) return
+  editUserSaving.value = true
+  try {
+    await api.adminUpdateUser(getSession().token, editingUser.value.id, {
+      name: editUserForm.name.trim(),
+      email: editUserForm.email.trim().toLowerCase(),
+      phone: String(editUserForm.phone).replace(/\D/g, ''),
+    })
+    const name = editUserForm.name.trim()
+    editingUser.value = null
+    actionSuccess.value = `${name}'s details updated.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    editUserError.value = error.message
+  } finally {
+    editUserSaving.value = false
   }
 }
 
@@ -775,6 +876,165 @@ onMounted(load)
         />
       </div>
 
+      <div v-else-if="data && activeTab === 'users'" class="mt-8 space-y-4">
+        <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
+          <h2 class="font-display text-lg font-bold text-mist-50">Users</h2>
+          <p class="mt-1 text-sm text-mist-300">
+            View customer accounts, orders, wallet balances and activity. Suspend an account to block login and dashboard access.
+          </p>
+          <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mist-400">
+            <span><strong class="num text-mist-200">{{ userCounts.total }}</strong> total</span>
+            <span><strong class="num text-mint-400">{{ userCounts.active }}</strong> active</span>
+            <span><strong class="num text-red-300">{{ userCounts.suspended }}</strong> suspended</span>
+            <span><strong class="num text-mist-200">{{ userCounts.admins }}</strong> admins</span>
+          </div>
+        </section>
+
+        <form class="rounded-2xl border border-ink-700 bg-ink-900/50 p-4" @submit.prevent="applyUserFilters">
+          <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_160px_auto]">
+            <input
+              v-model="userFilters.search"
+              type="search"
+              class="field"
+              placeholder="Search name, email or phone"
+              aria-label="Search users"
+            />
+            <select v-model="userFilters.role" class="field" aria-label="Filter by role">
+              <option value="all">All roles</option>
+              <option value="user">Users</option>
+              <option value="admin">Admins</option>
+            </select>
+            <select v-model="userFilters.status" class="field" aria-label="Filter by status">
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+            </select>
+            <div class="flex gap-2">
+              <button
+                type="submit"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
+              >
+                Filter
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-ink-600 px-3 py-2.5 text-sm font-semibold text-mist-200 transition hover:bg-ink-800"
+                @click="resetUserFilters"
+              >
+                Reset
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div v-if="listLoading" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-400" role="status">
+          Loading users…
+        </div>
+        <div v-else-if="data.users.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-400">
+          No users match these filters.
+        </div>
+        <div v-else class="overflow-x-auto rounded-2xl border border-ink-700 bg-ink-900/50">
+          <table class="w-full min-w-[1100px] text-left text-sm">
+            <thead class="border-b border-ink-700 text-xs uppercase tracking-wider text-mist-400">
+              <tr>
+                <th class="px-4 py-3">User</th>
+                <th class="px-4 py-3">Contact</th>
+                <th class="px-4 py-3">Role</th>
+                <th class="px-4 py-3">Account</th>
+                <th class="px-4 py-3">Orders</th>
+                <th class="px-4 py-3">Wallet</th>
+                <th class="px-4 py-3">Last login</th>
+                <th class="px-4 py-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-700/70">
+              <tr v-for="user in data.users" :key="user.id">
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-mist-50">{{ user.name }}</p>
+                  <p class="text-xs text-mist-500">#{{ user.id }} · joined {{ formatDateTime(user.created_at) }}</p>
+                </td>
+                <td class="px-4 py-3 text-xs text-mist-300">
+                  <p class="text-mist-200">{{ user.email }}</p>
+                  <p class="num mt-0.5">{{ user.phone || '—' }}</p>
+                </td>
+                <td class="px-4 py-3">
+                  <span
+                    class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                    :class="user.role === 'admin' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : 'bg-ink-800 text-mist-300 ring-1 ring-ink-600'"
+                  >
+                    {{ user.role === 'admin' ? 'Admin' : 'User' }}
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <span
+                    class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                    :class="user.status === 'suspended' ? 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' : 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'"
+                  >
+                    {{ user.status === 'suspended' ? 'Suspended' : 'Active' }}
+                  </span>
+                  <p v-if="user.status === 'suspended' && user.suspended_at" class="mt-1 text-xs text-mist-500">
+                    {{ formatDateTime(user.suspended_at) }}
+                  </p>
+                  <p v-if="user.suspended_reason" class="mt-1 max-w-[180px] text-xs text-red-200" :title="user.suspended_reason">
+                    {{ user.suspended_reason }}
+                  </p>
+                </td>
+                <td class="px-4 py-3">
+                  <p class="num font-semibold text-mist-100">{{ user.orders_total }}</p>
+                  <p class="text-xs text-mist-500">{{ user.delivered_orders }} delivered · {{ user.failed_orders }} failed</p>
+                </td>
+                <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(user.wallet_balance_pesewas) }}</td>
+                <td class="px-4 py-3 text-xs text-mist-300">
+                  {{ user.last_login_at ? formatDateTime(user.last_login_at) : 'Never' }}
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      class="rounded-lg border border-ink-600 px-3 py-1.5 text-xs font-semibold text-mist-200 transition hover:bg-ink-800"
+                      @click="openEditUser(user)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      v-if="user.role === 'admin'"
+                      type="button"
+                      disabled
+                      class="cursor-not-allowed rounded-lg border border-ink-700 px-3 py-1.5 text-xs font-semibold text-mist-500 opacity-50"
+                      title="Admin accounts cannot be suspended here"
+                    >
+                      Protected
+                    </button>
+                    <button
+                      v-else
+                      type="button"
+                      class="rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50"
+                      :class="user.status === 'suspended' ? 'bg-mint-400 text-ink-950 hover:bg-mint-400/80' : 'border border-red-400/50 text-red-200 hover:bg-red-400/10'"
+                      :disabled="Boolean(userActionLoading)"
+                      @click="toggleUserStatus(user)"
+                    >
+                      {{
+                        userActionLoading === `${user.id}:${user.status === 'suspended' ? 'active' : 'suspended'}`
+                          ? 'Saving…'
+                          : user.status === 'suspended'
+                            ? 'Reactivate'
+                            : 'Suspend'
+                      }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <PaginationControls
+          v-if="pagination.users"
+          :meta="pagination.users"
+          @change="(page) => goToPage('users', page)"
+        />
+      </div>
+
       <div v-else-if="data && activeTab === 'refunds'" class="mt-8 space-y-4">
         <section class="rounded-2xl border border-ink-700 bg-ink-900/50 p-5">
           <h2 class="font-display text-lg font-bold text-mist-50">Order refunds</h2>
@@ -1002,6 +1262,99 @@ onMounted(load)
             </button>
           </div>
         </aside>
+      </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div
+        v-if="editingUser"
+        class="fixed inset-0 z-50 grid place-items-center bg-ink-950/80 p-4 backdrop-blur-sm"
+        @click.self="closeEditUser"
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-user-title"
+          class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-6"
+        >
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="edit-user-title" class="font-display text-xl font-bold text-mist-50">Edit user</h2>
+              <p class="mt-1 text-xs text-mist-400">Account #{{ editingUser.id }} · {{ editingUser.role === 'admin' ? 'Admin' : 'User' }}</p>
+            </div>
+            <button
+              type="button"
+              class="grid size-9 place-items-center rounded-lg text-mist-400 transition hover:bg-ink-800 hover:text-mist-50"
+              aria-label="Close edit user"
+              @click="closeEditUser"
+            >
+              <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <form class="mt-5 space-y-4" novalidate @submit.prevent="saveUserEdits">
+            <div>
+              <label for="edit-user-name" class="block text-sm font-medium text-mist-200">Full name</label>
+              <input
+                id="edit-user-name"
+                v-model="editUserForm.name"
+                type="text"
+                class="field mt-1.5"
+                :class="{ 'field-error': editUserErrors.name }"
+                @input="editUserErrors.name = ''; editUserError = ''"
+              />
+              <p v-if="editUserErrors.name" class="mt-1.5 text-sm text-red-300">{{ editUserErrors.name }}</p>
+            </div>
+            <div>
+              <label for="edit-user-email" class="block text-sm font-medium text-mist-200">Email</label>
+              <input
+                id="edit-user-email"
+                v-model="editUserForm.email"
+                type="email"
+                class="field mt-1.5"
+                :class="{ 'field-error': editUserErrors.email }"
+                @input="editUserErrors.email = ''; editUserError = ''"
+              />
+              <p v-if="editUserErrors.email" class="mt-1.5 text-sm text-red-300">{{ editUserErrors.email }}</p>
+            </div>
+            <div>
+              <label for="edit-user-phone" class="block text-sm font-medium text-mist-200">Phone number</label>
+              <input
+                id="edit-user-phone"
+                v-model="editUserForm.phone"
+                type="tel"
+                inputmode="tel"
+                class="field num mt-1.5"
+                :class="{ 'field-error': editUserErrors.phone }"
+                @input="editUserErrors.phone = ''; editUserError = ''"
+              />
+              <p v-if="editUserErrors.phone" class="mt-1.5 text-sm text-red-300">{{ editUserErrors.phone }}</p>
+            </div>
+
+            <p v-if="editUserError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
+              {{ editUserError }}
+            </p>
+
+            <div class="flex flex-col gap-3 sm:flex-row">
+              <button
+                type="submit"
+                class="flex-1 rounded-xl bg-sun-400 px-4 py-3 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                :disabled="editUserSaving"
+              >
+                {{ editUserSaving ? 'Saving…' : 'Save changes' }}
+              </button>
+              <button
+                type="button"
+                class="rounded-xl border border-ink-600 px-4 py-3 text-sm font-semibold text-mist-200 transition hover:bg-ink-800"
+                @click="closeEditUser"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </Teleport>
   </div>

@@ -137,6 +137,19 @@ export const api = {
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
     return request(`/api/admin/refunds?${query}`, { token })
   },
+  adminUsers(token, { page = 1, perPage = 10, search = '', role = '', status = '' } = {}) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    if (search) query.set('search', search)
+    if (role && role !== 'all') query.set('role', role)
+    if (status && status !== 'all') query.set('status', status)
+    return request(`/api/admin/users?${query}`, { token })
+  },
+  adminUpdateUser(token, id, payload) {
+    return request(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, token })
+  },
+  adminUpdateUserStatus(token, id, payload) {
+    return request(`/api/admin/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: payload, token })
+  },
   adminBulkVisibility(token, patch) {
     return request('/api/admin/bundles/visibility', { method: 'PATCH', body: patch, token })
   },
