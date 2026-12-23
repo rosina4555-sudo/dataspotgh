@@ -21,6 +21,23 @@ const initials = computed(() => {
     .toUpperCase()
 })
 
+const isAgent = computed(() => user.value.role === 'agent')
+
+const agentNav = [
+  {
+    name: 'dashboard-agent-store',
+    label: 'My store',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M4 9.5 5.5 5h13L20 9.5', 'M4 9.5h16V20H4z', 'M9 20v-5h6v5'],
+  },
+  {
+    name: 'dashboard-agent-earnings',
+    label: 'Earnings',
+    tile: 'bg-[#103a2c] text-[#34d399]',
+    paths: ['M3 7h18v12H3z', 'M3 10.5h18', 'M16 14.5h2.5'],
+  },
+]
+
 const nav = [
   {
     name: 'dashboard',
@@ -164,6 +181,30 @@ function signOut() {
           </RouterLink>
         </nav>
 
+        <template v-if="isAgent">
+          <p class="mt-5 px-2 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Agent</p>
+          <nav class="mt-2 space-y-1">
+            <RouterLink
+              v-for="item in agentNav"
+              :key="item.name"
+              :to="{ name: item.name }"
+              class="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold transition-colors duration-150"
+              :class="route.name === item.name ? 'bg-dash-800/80 text-white' : 'text-mist-200 hover:bg-dash-850 hover:text-white'"
+              :aria-current="route.name === item.name ? 'page' : undefined"
+            >
+              <span class="grid size-9 shrink-0 place-items-center rounded-xl" :class="item.tile">
+                <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path v-for="(d, index) in item.paths" :key="index" :d="d" />
+                </svg>
+              </span>
+              <span class="flex-1">{{ item.label }}</span>
+              <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" />
+              </svg>
+            </RouterLink>
+          </nav>
+        </template>
+
         <button
           type="button"
           class="mt-5 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
@@ -292,6 +333,30 @@ function signOut() {
                   </svg>
                 </RouterLink>
               </nav>
+
+              <template v-if="isAgent">
+                <p class="mt-5 px-1 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Agent</p>
+                <nav class="mt-1.5 space-y-1">
+                  <RouterLink
+                    v-for="item in agentNav"
+                    :key="item.name"
+                    :to="{ name: item.name }"
+                    class="flex items-center gap-3 rounded-2xl px-1 py-2 text-sm font-semibold transition-colors duration-150"
+                    :class="route.name === item.name ? 'text-white' : 'text-mist-200 hover:text-white'"
+                    :aria-current="route.name === item.name ? 'page' : undefined"
+                  >
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="item.tile">
+                      <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path v-for="(d, index) in item.paths" :key="index" :d="d" />
+                      </svg>
+                    </span>
+                    <span class="flex-1">{{ item.label }}</span>
+                    <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </RouterLink>
+                </nav>
+              </template>
 
               <button
                 type="button"

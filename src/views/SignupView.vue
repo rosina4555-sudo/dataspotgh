@@ -6,7 +6,7 @@ import { api } from '@/lib/api'
 import { saveSession } from '@/lib/auth'
 
 const router = useRouter()
-const form = reactive({ name: '', email: '', phone: '', password: '' })
+const form = reactive({ name: '', email: '', phone: '', password: '', accountType: 'user' })
 const errors = reactive({ name: '', email: '', phone: '', password: '' })
 const submitting = ref(false)
 const submitError = ref('')
@@ -35,6 +35,7 @@ async function submit() {
       email: form.email.trim(),
       phone: form.phone,
       password: form.password,
+      account_type: form.accountType,
     })
     saveSession(session)
     form.password = ''
@@ -105,6 +106,30 @@ async function submit() {
             </h1>
             <p class="mt-1.5 text-sm text-mist-300">
               Save your numbers, see your orders, and get new offers first.
+            </p>
+
+            <div class="mt-5 grid grid-cols-2 gap-2 rounded-2xl border border-ink-700 bg-ink-950/50 p-1.5" role="group" aria-label="Account type">
+              <button
+                type="button"
+                class="rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-150"
+                :class="form.accountType === 'user' ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-mist-50'"
+                :aria-pressed="form.accountType === 'user'"
+                @click="form.accountType = 'user'"
+              >
+                Customer
+              </button>
+              <button
+                type="button"
+                class="rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors duration-150"
+                :class="form.accountType === 'agent' ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-mist-50'"
+                :aria-pressed="form.accountType === 'agent'"
+                @click="form.accountType = 'agent'"
+              >
+                Agent
+              </button>
+            </div>
+            <p v-if="form.accountType === 'agent'" class="mt-2 text-xs text-mist-400">
+              Agent accounts can create a storefront, set bundle prices and earn profit on every sale.
             </p>
 
             <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
