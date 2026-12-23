@@ -354,7 +354,7 @@ onMounted(load)
           <div>
             <h2 class="font-display text-lg font-bold text-white">Store packages & prices</h2>
             <p class="mt-1 text-sm text-mist-400">
-              Pick the bundles your store sells. Your price must be at least the base price shown. Profit is your price minus the base price.
+              Pick the bundles your store sells. Your price must be at least the agent base price shown. Profit is your price minus the agent base price.
             </p>
           </div>
           <span class="rounded-full border border-dash-700 bg-dash-900 px-3 py-1.5 text-xs font-semibold text-mist-200">
@@ -375,7 +375,7 @@ onMounted(load)
                   <tr>
                     <th class="px-2 py-2 font-semibold">Bundle</th>
                     <th class="px-2 py-2 font-semibold">Validity</th>
-                    <th class="px-2 py-2 font-semibold">Base price</th>
+                    <th class="px-2 py-2 font-semibold">Agent base price</th>
                     <th class="px-2 py-2 font-semibold">Your price (GHS)</th>
                     <th class="px-2 py-2 font-semibold">Profit</th>
                     <th class="px-2 py-2 font-semibold">Status</th>
