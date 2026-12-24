@@ -13,7 +13,8 @@ app.mount('#app')
 const boot = document.getElementById('boot')
 if (boot) {
   // Keep the loading screen on screen for a moment so it does not just flash.
-  const minShowMs = 1400
+  // Agent storefronts use their own page loader and should leave quickly.
+  const minShowMs = window.location.pathname.startsWith('/store/') ? 0 : 1400
   const waitMs = Math.max(0, minShowMs - performance.now())
   window.setTimeout(() => {
     boot.classList.add('boot-done')

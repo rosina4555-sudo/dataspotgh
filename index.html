@@ -22,6 +22,11 @@
       rel="stylesheet"
     />
     <title>DataSpot GH · Buy data in minutes</title>
+    <script>
+      if (window.location.pathname.startsWith('/store/')) {
+        document.documentElement.classList.add('store-route')
+      }
+    </script>
     <style>
       html,
       body {
@@ -125,6 +130,30 @@
         #boot img,
         #boot .boot-shadow,
         #boot .boot-bar span {
+          animation: none;
+        }
+      }
+      html.store-route #boot .boot-mark,
+      html.store-route #boot .boot-name,
+      html.store-route #boot .boot-bar {
+        display: none;
+      }
+      html.store-route #boot::after {
+        content: "";
+        width: 42px;
+        height: 42px;
+        border-radius: 999px;
+        border: 3px solid #1e2939;
+        border-top-color: #ffd12e;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html.store-route #boot::after {
           animation: none;
         }
       }
