@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
+import { copyText, shareFeedback, shareLink } from '@/lib/share'
 
 const router = useRouter()
 
@@ -49,7 +50,41 @@ const grouped = computed(() => {
 
 const listedCount = computed(() => bundles.value.filter((item) => edits[item.bundleId]?.listed).length)
 const storeUrl = computed(() => (store.slug ? `/store/${store.slug}` : ''))
+const fullStoreUrl = computed(() => (storeUrl.value ? `${window.location.origin}${storeUrl.value}` : ''))
 const isSuspended = computed(() => store.status === 'suspended')
+const shareNotice = ref('')
+const sharing = ref(false)
+let shareTimer = null
+
+function setShareNotice(message) {
+  shareNotice.value = message
+  if (shareTimer) clearTimeout(shareTimer)
+  if (message) {
+    shareTimer = setTimeout(() => {
+      shareNotice.value = ''
+    }, 3000)
+  }
+}
+
+async function copyStoreLink() {
+  if (!fullStoreUrl.value || sharing.value) return
+  sharing.value = true
+  const ok = await copyText(fullStoreUrl.value)
+  setShareNotice(ok ? 'Store link copied.' : 'Could not copy the link.')
+  sharing.value = false
+}
+
+async function shareStoreLink() {
+  if (!fullStoreUrl.value || sharing.value) return
+  sharing.value = true
+  const result = await shareLink({
+    title: store.name || 'DataSpot GH store',
+    text: `Buy data bundles from ${store.name || 'my store'} on DataSpot GH.`,
+    url: fullStoreUrl.value,
+  })
+  setShareNotice(shareFeedback(result))
+  sharing.value = false
+}
 
 function profitPesewas(item) {
   const edit = edits[item.bundleId]
@@ -266,6 +301,34 @@ onMounted(load)
             >
               Open store link
             </a>
+            <button
+              v-if="fullStoreUrl"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-dash-600 px-3.5 py-2 text-xs font-semibold text-mist-200 transition hover:bg-dash-800 disabled:opacity-60"
+              :disabled="sharing"
+              @click="copyStoreLink"
+            >
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+                <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+              </svg>
+              Copy link
+            </button>
+            <button
+              v-if="fullStoreUrl"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-sun-400 px-3.5 py-2 text-xs font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+              :disabled="sharing"
+              @click="shareStoreLink"
+            >
+              <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+              </svg>
+              Share store
+            </button>
             <span
               class="rounded-full px-3 py-1 text-xs font-semibold"
               :class="{
@@ -278,6 +341,7 @@ onMounted(load)
             </span>
           </div>
         </div>
+        <p v-if="shareNotice" class="mt-3 text-xs font-medium text-mint-400" role="status">{{ shareNotice }}</p>
 
         <form class="mt-5 grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="saveStore">
           <div>
