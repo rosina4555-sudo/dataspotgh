@@ -620,8 +620,8 @@ onUnmounted(() => {
     </div>
 
     <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div v-for="n in 4" :key="n" class="h-20 rounded-2xl bg-ink-800"></div>
+      <div class="grid grid-cols-4 gap-2 sm:gap-3">
+        <div v-for="n in 4" :key="n" class="h-16 rounded-2xl bg-ink-800 sm:h-20"></div>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div v-for="n in 6" :key="n" class="h-52 rounded-2xl bg-ink-800"></div>
@@ -641,13 +641,13 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-    <div v-if="availableNetworks.length > 0" class="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Choose a network">
+    <div v-if="availableNetworks.length > 0" class="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label="Choose a network">
       <button
         v-for="network in availableNetworks"
         :key="network.id"
         type="button"
         :aria-pressed="activeNetworkId === network.id"
-        class="flex flex-col items-start gap-1 rounded-2xl px-4 py-3.5 text-left transition-opacity duration-150"
+        class="flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 py-3 text-center transition-opacity duration-150 sm:items-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left"
         :class="[
           network.tabClass,
           activeNetworkId === network.id
@@ -656,8 +656,8 @@ onUnmounted(() => {
         ]"
         @click="selectNetwork(network.id)"
       >
-        <span class="font-display text-lg leading-none font-bold">{{ network.name }}</span>
-        <span class="text-xs font-medium opacity-80">{{ network.blurb }}</span>
+        <span class="font-display text-xs leading-tight font-bold sm:text-lg sm:leading-none">{{ network.name }}</span>
+        <span class="hidden text-xs font-medium opacity-80 sm:block">{{ network.blurb }}</span>
       </button>
     </div>
 
@@ -667,11 +667,11 @@ onUnmounted(() => {
 
     <div v-else class="space-y-4">
       <template v-for="(row, rowIndex) in rows" :key="rowIndex">
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <article
         v-for="bundle in row"
         :key="bundle.id"
-        class="flex cursor-pointer flex-col rounded-2xl p-5 shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:p-6"
+        class="flex cursor-pointer flex-col rounded-2xl px-4 py-3.5 shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:px-5 sm:py-4"
         :class="[
           activeNetwork.cardClass,
           selectedId === bundle.id ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950' : '',
@@ -687,7 +687,7 @@ onUnmounted(() => {
           </span>
           <button
             type="button"
-            class="grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-150"
+            class="grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-150"
             :class="activeNetwork.btnClass"
             :aria-expanded="selectedId === bundle.id"
             :aria-label="`Buy ${bundle.size} ${activeNetwork.name} bundle`"
@@ -695,7 +695,7 @@ onUnmounted(() => {
           >
             <svg
               viewBox="0 0 24 24"
-              class="size-5 transition-transform duration-150"
+              class="size-4 transition-transform duration-150"
               :class="selectedId === bundle.id ? 'rotate-180' : ''"
               fill="none"
               stroke="currentColor"
@@ -709,8 +709,8 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <h3 class="mt-5 font-display text-4xl leading-none font-bold">{{ bundle.size }}</h3>
-        <p class="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-medium" :class="activeNetwork.subClass">
+        <h3 class="mt-3 font-display text-3xl leading-none font-bold">{{ bundle.size }}</h3>
+        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium" :class="activeNetwork.subClass">
           {{ activeNetwork.name }} Bundle
           <span
             v-if="bundle.tag"
@@ -721,8 +721,8 @@ onUnmounted(() => {
           </span>
         </p>
 
-        <div class="mt-6 flex items-end justify-between gap-3">
-          <span class="num font-display text-2xl font-bold sm:text-3xl">
+        <div class="mt-4 flex items-end justify-between gap-3">
+          <span class="num font-display text-xl font-bold sm:text-2xl">
             {{ formatCedis(bundle.price) }}
           </span>
           <span class="text-xs font-medium" :class="activeNetwork.subClass">
@@ -735,7 +735,7 @@ onUnmounted(() => {
       <section
         v-if="selectedBundle && selectedRow === rowIndex"
         id="buy-panel"
-        class="rounded-2xl border border-sun-400 bg-linear-to-b from-ink-850 to-ink-900 p-5 sm:p-6"
+        class="rounded-2xl border border-sun-400 bg-linear-to-b from-ink-850 to-ink-900 p-4 sm:p-5"
         :aria-label="`Buy ${selectedBundle.size} ${activeNetwork.name} bundle`"
       >
         <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
@@ -751,7 +751,7 @@ onUnmounted(() => {
           </span>
         </div>
 
-        <form class="mx-auto mt-4 max-w-md space-y-3" novalidate @submit.prevent="submitOrder">
+        <form class="mx-auto mt-3 max-w-xl space-y-2.5" novalidate @submit.prevent="submitOrder">
           <div>
             <label for="buy-name" class="sr-only">Your name</label>
             <input
@@ -837,13 +837,13 @@ onUnmounted(() => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-title"
-          class="w-full max-w-sm overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl"
+          class="w-full max-w-md overflow-hidden rounded-2xl border border-ink-700 bg-ink-900 shadow-2xl"
         >
-          <div class="bg-sun-400 px-6 pt-7 pb-6 text-center text-ink-950">
-            <span class="mx-auto grid size-14 place-items-center rounded-full bg-ink-950/10">
+          <div class="bg-sun-400 px-6 pt-5 pb-5 text-center text-ink-950">
+            <span class="mx-auto grid size-12 place-items-center rounded-full bg-ink-950/10">
               <svg
                 viewBox="0 0 24 24"
-                class="size-7"
+                class="size-6"
                 fill="none"
                 stroke="currentColor"
                 stroke-width="2"
@@ -855,14 +855,14 @@ onUnmounted(() => {
                 <path d="M9 12l2 2 4-4" />
               </svg>
             </span>
-            <h2 id="confirm-title" class="mt-4 font-display text-xl font-bold">Confirm Purchase</h2>
+            <h2 id="confirm-title" class="mt-3 font-display text-lg font-bold">Confirm Purchase</h2>
           </div>
 
-          <div class="px-5 py-6 sm:px-6">
+          <div class="px-5 py-4 sm:px-6">
             <p class="text-center text-sm text-mist-400">Sending data to:</p>
 
-            <div class="mt-3 rounded-2xl bg-ink-850 px-4 py-5 text-center">
-              <p class="num font-display text-3xl font-bold tracking-wide text-mist-50">
+            <div class="mt-2.5 rounded-2xl bg-ink-850 px-4 py-4 text-center">
+              <p class="num font-display text-2xl font-bold tracking-wide text-mist-50">
                 {{ formatPhone(pending.phone) }}
               </p>
               <span
@@ -957,7 +957,7 @@ onUnmounted(() => {
           role="dialog"
           aria-modal="true"
           aria-labelledby="checkout-title"
-          class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-6 sm:p-7"
+          class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-ink-700 bg-ink-900 p-5 sm:p-6"
         >
           <div class="flex items-start justify-between gap-4">
             <span

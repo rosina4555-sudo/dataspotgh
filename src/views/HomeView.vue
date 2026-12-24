@@ -148,18 +148,37 @@ const memberPerks = [
 <template>
   <div>
     <section class="border-b border-ink-800/70">
-      <div class="page-wrap pt-10 pb-6 sm:pt-14 sm:pb-8">
+      <div class="page-wrap pt-6 pb-4 sm:pt-8 sm:pb-5">
         <h1
-          class="font-display text-3xl leading-tight font-bold tracking-tight text-mist-50 sm:text-4xl"
+          class="font-display text-2xl leading-tight font-bold tracking-tight text-mist-50 sm:text-4xl"
         >
           Buy Data Bundles
         </h1>
 
-        <p class="mt-2 text-sm text-mist-300 sm:text-base">
+        <p class="mt-1.5 text-sm text-mist-300 sm:text-base">
           No account needed • Pay via MoMo • 24/7 Service
         </p>
+      </div>
+    </section>
 
-        <div class="mt-6 rounded-2xl border border-ink-700 bg-ink-900/50 px-4 py-5 sm:px-6 sm:py-6">
+    <section id="bundles" class="scroll-mt-24 pt-5 pb-10 sm:pt-8 sm:pb-20">
+      <div class="page-wrap space-y-5 sm:space-y-8">
+        <div>
+          <h2 class="font-display text-2xl font-bold tracking-tight text-mist-50 sm:text-4xl">
+            Pick your bundle
+          </h2>
+          <p class="mt-1.5 max-w-lg text-sm text-mist-300 sm:text-base">
+            Choose a network, tap a bundle, and enter the number. That is the whole checkout.
+          </p>
+        </div>
+
+        <BundleShop />
+      </div>
+    </section>
+
+    <section class="border-t border-ink-800/70">
+      <div class="page-wrap py-8 sm:py-10">
+        <div class="rounded-2xl border border-ink-700 bg-ink-900/50 px-4 py-5 sm:px-6 sm:py-6">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="flex items-center gap-2 text-xs font-semibold tracking-widest text-mist-400 uppercase">
               <span class="live-dot size-2 rounded-full bg-mint-400" aria-hidden="true"></span>
@@ -306,21 +325,6 @@ const memberPerks = [
               <li>Check the number before you pay. Sent data cannot be moved to another number.</li>
             </ul>
           </details>
-      </div>
-    </section>
-
-    <section id="bundles" class="scroll-mt-24 pt-6 pb-14 sm:pt-8 sm:pb-20">
-      <div class="page-wrap space-y-8">
-        <div>
-          <h2 class="font-display text-3xl font-bold tracking-tight text-mist-50 sm:text-4xl">
-            Pick your bundle
-          </h2>
-          <p class="mt-2 max-w-lg text-mist-300">
-            Choose a network, tap a bundle, and enter the number. That is the whole checkout.
-          </p>
-        </div>
-
-        <BundleShop />
       </div>
     </section>
 
