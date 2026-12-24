@@ -10,7 +10,6 @@ const REFRESH_MS = 120000
 const delivery = ref(null)
 const deliveryLoading = ref(true)
 const deliveryError = ref(false)
-const now = ref(Date.now())
 let refreshTimer = null
 
 const recentDeliveries = computed(() => delivery.value?.recent ?? [])
@@ -25,7 +24,6 @@ async function loadDelivery() {
     if (!delivery.value) deliveryError.value = true
   } finally {
     deliveryLoading.value = false
-    now.value = Date.now()
   }
 }
 
@@ -52,25 +50,6 @@ function minutesLabel(minutes) {
   const value = Math.max(0, Number(minutes) || 0)
   return value < 1 ? 'under 1 min' : `${value} min`
 }
-
-const lastDeliveryLabel = computed(() => {
-  const iso = delivery.value?.summary?.lastDeliveredAt
-  if (!iso) return ''
-  const then = new Date(iso).getTime()
-  if (Number.isNaN(then)) return ''
-  const mins = Math.max(0, Math.floor((now.value - then) / 60000))
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours} hr${hours === 1 ? '' : 's'} ago`
-  const days = Math.floor(hours / 24)
-  return `${days} day${days === 1 ? '' : 's'} ago`
-})
-
-const updatedLabel = computed(() => {
-  if (!delivery.value?.generatedAt) return ''
-  return clockOf(delivery.value.generatedAt)
-})
 
 const headline = computed(() => {
   if (averageMinutes.value === null) {
@@ -161,36 +140,16 @@ const memberPerks = [
       </div>
     </section>
 
-    <section id="bundles" class="scroll-mt-24 pt-5 pb-10 sm:pt-8 sm:pb-20">
-      <div class="page-wrap space-y-5 sm:space-y-8">
-        <div>
-          <h2 class="font-display text-2xl font-bold tracking-tight text-mist-50 sm:text-4xl">
-            Pick your bundle
-          </h2>
-          <p class="mt-1.5 max-w-lg text-sm text-mist-300 sm:text-base">
-            Choose a network, tap a bundle, and enter the number. That is the whole checkout.
-          </p>
-        </div>
-
-        <BundleShop />
-      </div>
-    </section>
-
     <section class="border-t border-ink-800/70">
-      <div class="page-wrap py-8 sm:py-10">
-        <div class="rounded-2xl border border-ink-700 bg-ink-900/50 px-4 py-5 sm:px-6 sm:py-6">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="flex items-center gap-2 text-xs font-semibold tracking-widest text-mist-400 uppercase">
-              <span class="live-dot size-2 rounded-full bg-mint-400" aria-hidden="true"></span>
-              Live deliveries
-            </p>
-            <p class="text-[11px] font-medium text-mist-500">
-              {{ updatedLabel ? `Updated ${updatedLabel} · refreshes every 2 min` : 'Refreshes every 2 min' }}
-            </p>
-          </div>
+      <div class="page-wrap pt-5 pb-4 sm:pt-6 sm:pb-6">
+        <div class="rounded-2xl border border-ink-700 bg-ink-900/50 px-4 py-4 sm:px-6 sm:py-5">
+          <p class="flex items-center justify-center gap-2 text-[11px] font-semibold tracking-widest text-mist-400 uppercase">
+            <span class="live-dot size-2 rounded-full bg-mint-400" aria-hidden="true"></span>
+            Live deliveries
+          </p>
 
           <p
-            class="mt-3 flex items-center gap-2 font-display text-sm leading-snug font-bold text-mint-400 sm:text-base"
+            class="mt-2 flex items-center justify-center gap-2 text-center font-display text-sm leading-snug font-bold text-mint-400 sm:text-base"
           >
             <svg
               viewBox="0 0 24 24"
@@ -205,32 +164,29 @@ const memberPerks = [
 
           <div
             v-if="recentDeliveries.length > 0"
-            class="mt-4 divide-y divide-ink-700 overflow-hidden rounded-xl border border-ink-700 bg-ink-850/60"
+            class="mt-3 divide-y divide-ink-700 overflow-hidden rounded-xl border border-ink-700 bg-ink-850/60"
             aria-live="polite"
           >
             <div
               v-for="item in recentDeliveries"
               :key="item.deliveredAt + item.network"
-              class="flex items-center gap-2.5 px-3.5 py-2.5 text-sm"
+              class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-2 text-center text-xs sm:text-sm"
             >
               <span
-                class="size-2.5 shrink-0 rounded-full"
+                class="size-2 shrink-0 rounded-full"
                 :class="networkDotClass(item.network)"
                 aria-hidden="true"
               ></span>
-              <div class="min-w-0 flex-1">
-                <p class="truncate font-semibold text-mist-100">
-                  {{ networkName(item.network) }}
-                  <span v-if="item.bundleSize" class="font-normal text-mist-400">
-                    · {{ item.bundleSize }}
-                  </span>
-                </p>
-                <p class="num mt-0.5 text-xs text-mist-400">
-                  placed {{ clockOf(item.placedAt) }} → delivered {{ clockOf(item.deliveredAt) }}
-                </p>
-              </div>
+              <p class="num min-w-0">
+                <span class="font-semibold text-mist-100">
+                  {{ networkName(item.network) }}<template v-if="item.bundleSize"> · {{ item.bundleSize }}</template>
+                </span>
+                <span class="text-mist-400">
+                  · placed {{ clockOf(item.placedAt) }} → delivered {{ clockOf(item.deliveredAt) }}
+                </span>
+              </p>
               <span
-                class="num shrink-0 rounded-md bg-mint-400/15 px-2 py-1 text-xs font-semibold text-mint-400 ring-1 ring-mint-400/30"
+                class="num shrink-0 rounded-md bg-mint-400/15 px-2 py-0.5 text-xs font-semibold text-mint-400 ring-1 ring-mint-400/30"
               >
                 {{ minutesLabel(item.minutes) }}
               </span>
@@ -239,36 +195,29 @@ const memberPerks = [
 
           <div
             v-else-if="deliveryLoading"
-            class="mt-4 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-4 text-center text-sm text-mist-400"
+            class="mt-3 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-3 text-center text-sm text-mist-400"
           >
             Loading the latest deliveries…
           </div>
 
           <div
             v-else-if="deliveryError"
-            class="mt-4 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-4 text-center text-sm text-mist-400"
+            class="mt-3 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-3 text-center text-sm text-mist-400"
           >
             Delivery updates are not available right now. Please check again soon.
           </div>
 
           <div
             v-else
-            class="mt-4 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-4 text-center text-sm text-mist-400"
+            class="mt-3 rounded-xl border border-ink-700 bg-ink-850/60 px-3.5 py-3 text-center text-sm text-mist-400"
           >
             No deliveries yet. The latest completed orders will show here.
           </div>
-
-          <p
-            v-if="lastDeliveryLabel && recentDeliveries.length > 0"
-            class="mt-3 text-xs text-mist-400"
-          >
-            Last delivery completed <span class="font-semibold text-mist-200">{{ lastDeliveryLabel }}</span>.
-          </p>
         </div>
 
         <button
           type="button"
-          class="mt-5 inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/60 px-6 py-3.5 text-base font-semibold text-mist-100 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-300"
+          class="mt-3 inline-flex items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/60 px-5 py-3 text-sm font-semibold text-mist-100 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-300 sm:text-base"
           @click="ui.trackOpen = true"
         >
           <svg
@@ -287,7 +236,7 @@ const memberPerks = [
           Track Order
         </button>
 
-        <details class="group mt-5 rounded-2xl border border-ink-700 bg-ink-850/70 px-4 py-3.5 sm:px-5">
+        <details class="group mt-3 rounded-2xl border border-ink-700 bg-ink-850/70 px-4 py-3 sm:px-5">
             <summary
               class="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold text-mist-100 sm:text-base"
             >
@@ -325,6 +274,21 @@ const memberPerks = [
               <li>Check the number before you pay. Sent data cannot be moved to another number.</li>
             </ul>
           </details>
+      </div>
+    </section>
+
+    <section id="bundles" class="scroll-mt-24 pt-5 pb-14 sm:pt-7 sm:pb-20">
+      <div class="page-wrap space-y-4 sm:space-y-7">
+        <div>
+          <h2 class="font-display text-2xl font-bold tracking-tight text-mist-50 sm:text-4xl">
+            Pick your bundle
+          </h2>
+          <p class="mt-1.5 max-w-lg text-sm text-mist-300 sm:text-base">
+            Choose a network, tap a bundle, and enter the number. That is the whole checkout.
+          </p>
+        </div>
+
+        <BundleShop />
       </div>
     </section>
 
