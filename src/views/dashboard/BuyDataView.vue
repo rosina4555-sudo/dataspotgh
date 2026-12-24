@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
-import { formatPhone, isValidPhone, normalizePhone } from '@/lib/orders'
+import { formatPhone, isValidPhone, limitPhone, normalizePhone, phoneErrorMessage } from '@/lib/orders'
 import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderDisplayInfo } from '@/lib/account'
 import { networks as networkConfigs } from '@/data/bundles'
 import { openPaystackPopup } from '@/lib/paystack'
@@ -160,8 +160,12 @@ async function submitOrder() {
 
   if (isAfa.value) {
     afaError.value = ''
-    if (!afaForm.full_name.trim() || !isValidPhone(afaForm.phone_number) || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
+    if (!afaForm.full_name.trim() || !afaForm.phone_number.trim() || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
       afaError.value = 'Fill all AFA registration fields.'
+      return
+    }
+    if (!isValidPhone(afaForm.phone_number)) {
+      afaError.value = 'Enter a valid 10-digit phone number, for example 024 000 0000.'
       return
     }
     if (paymentMethod.value === 'wallet' && !canPayWithWallet.value) {
@@ -201,10 +205,8 @@ async function submitOrder() {
 
   if (!selectedBundle.value) return
 
-  if (!isValidPhone(form.phone)) {
-    phoneError.value = 'Enter a valid 10-digit number, for example 024 000 0000.'
-    return
-  }
+  phoneError.value = phoneErrorMessage(form.phone, activeNetwork.value)
+  if (phoneError.value) return
   if (paymentMethod.value === 'wallet' && !canPayWithWallet.value) {
     submitError.value = 'Not enough wallet balance. Top up your wallet or pay with Mobile Money.'
     return
@@ -547,7 +549,7 @@ onUnmounted(() => {
           <p class="mt-2 text-sm text-mist-400">Fill in your details and pay the registration fee. The registration is processed within 3 working days after payment.</p>
           <div class="mt-4 grid gap-4 sm:grid-cols-2">
             <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
-            <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" />
+            <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" @input="afaForm.phone_number = limitPhone(afaForm.phone_number)" />
             <input v-model="afaForm.ghana_card_number" type="text" placeholder="Ghana Card number (GHA-XXXXXXXXX-X)" class="field" />
             <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
             <select v-model="afaForm.region" class="field" aria-label="Region">
@@ -683,7 +685,7 @@ onUnmounted(() => {
               :class="{ 'field-error': phoneError }"
               :aria-invalid="Boolean(phoneError)"
               aria-describedby="account-buy-phone-error"
-              @input="phoneError = ''; submitError = ''"
+              @input="form.phone = limitPhone(form.phone); phoneError = ''; submitError = ''"
             />
             <p v-if="phoneError" id="account-buy-phone-error" class="mt-1.5 text-sm text-red-300">
               {{ phoneError }}

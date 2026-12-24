@@ -10,6 +10,55 @@ export function isValidPhone(value) {
   return /^0\d{9}$/.test(normalizePhone(value))
 }
 
+// Ghana numbering plan prefixes for each network we sell.
+export const NETWORK_PREFIXES = {
+  mtn: ['024', '025', '053', '054', '055', '059'],
+  telecel: ['020', '050'],
+  airtel: ['023', '026', '027', '056', '057'],
+}
+
+export const NETWORK_PREFIX_NAMES = {
+  mtn: 'MTN',
+  telecel: 'Telecel',
+  airtel: 'AirtelTigo',
+}
+
+// Keep only digits and cut the number to 10 digits.
+export function limitPhone(value) {
+  return normalizePhone(value).slice(0, 10)
+}
+
+export function networkForPhone(value) {
+  const phone = normalizePhone(value)
+  if (!/^0\d{9}$/.test(phone)) return null
+  const prefix = phone.slice(0, 3)
+  return Object.keys(NETWORK_PREFIXES).find((network) => NETWORK_PREFIXES[network].includes(prefix)) ?? null
+}
+
+export function isValidPhoneForNetwork(value, network) {
+  if (!isValidPhone(value)) return false
+  const allowed = NETWORK_PREFIXES[network]
+  if (!allowed) return true
+  return allowed.includes(normalizePhone(value).slice(0, 3))
+}
+
+function withArticle(name) {
+  return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+}
+
+export function phoneErrorMessage(value, network = '') {
+  if (!isValidPhone(value)) return 'Enter a valid 10-digit number, for example 024 000 0000.'
+  const allowed = NETWORK_PREFIXES[network]
+  if (!allowed || allowed.includes(normalizePhone(value).slice(0, 3))) return ''
+  const name = NETWORK_PREFIX_NAMES[network] ?? network
+  const detected = networkForPhone(value)
+  if (detected) {
+    return `This is ${withArticle(NETWORK_PREFIX_NAMES[detected] ?? detected)} number. Enter ${withArticle(name)} number.`
+  }
+  const list = allowed.length > 1 ? `${allowed.slice(0, -1).join(', ')} or ${allowed[allowed.length - 1]}` : allowed[0]
+  return `Enter a valid ${name} number. ${name} numbers start with ${list}.`
+}
+
 export function formatPhone(value) {
   const phone = normalizePhone(value)
   if (phone.length !== 10) return String(value ?? '')
