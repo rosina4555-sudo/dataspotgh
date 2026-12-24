@@ -56,11 +56,16 @@ const greeting = computed(() => {
   return 'Good evening'
 })
 
+const afaOrdersRoute = computed(() =>
+  userRole.value === 'agent' ? 'dashboard-agent-afa-orders' : 'dashboard-afa-orders',
+)
+
 const networkTiles = [
   { id: 'mtn', label: 'MTN', logo: 'mtn', tile: 'border-[#4a3c14] bg-[#2a230f] hover:border-sun-400/70' },
   { id: 'airtel', label: 'AirtelTigo', logo: 'airtel', tile: 'border-[#1d3f66] bg-[#12263f] hover:border-aqua-400/70' },
   { id: 'telecel', label: 'Telecel', logo: 'telecel', tile: 'border-[#4a2230] bg-[#2a1520] hover:border-red-400/70' },
   { id: 'mashup', label: 'MashUp', logo: 'mashup', tile: 'border-[#3d3d4a] bg-[#1b1c26] hover:border-sun-400/70' },
+  { id: 'afa', label: 'AFA', logo: 'afa', tile: 'border-[#1d3f66] bg-[#12263f] hover:border-sun-400/70' },
 ]
 
 const visibleNetworkTiles = computed(() =>
@@ -71,6 +76,7 @@ const networkGridClass = computed(() => {
   const count = visibleNetworkTiles.value.length
   if (count <= 2) return 'grid-cols-2'
   if (count === 3) return 'grid-cols-3'
+  if (count === 5) return 'grid-cols-3 sm:grid-cols-5'
   return 'grid-cols-4'
 })
 
@@ -134,6 +140,7 @@ async function load() {
     ])
     overview.value = overviewResult
     const ids = new Set((bundlesResult.bundles ?? []).map((bundle) => bundle.network))
+    if (bundlesResult.afa?.available) ids.add('afa')
     availableNetworkIds.value = networkTiles.map((network) => network.id).filter((id) => ids.has(id))
     if (overviewResult.user?.role === 'agent') {
       try {
@@ -228,6 +235,16 @@ onMounted(load)
                 <path d="M4 7.5 12 12l8-4.5" />
               </svg>
               Orders
+            </RouterLink>
+            <RouterLink
+              :to="{ name: afaOrdersRoute }"
+              class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/10 transition-colors duration-150 hover:bg-white/15"
+            >
+              <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
+                <path d="M9 12l2 2 4-4" />
+              </svg>
+              AFA orders
             </RouterLink>
             <RouterLink
               :to="{ name: 'dashboard-transactions' }"
@@ -373,6 +390,9 @@ onMounted(load)
             </span>
             <span v-else-if="network.logo === 'telecel'" class="grid size-11 place-items-center rounded-xl bg-white sm:size-12" aria-hidden="true">
               <span class="grid size-8 place-items-center rounded-full bg-[#e11d2e] pb-0.5 font-display text-xl leading-none font-black text-white">t</span>
+            </span>
+            <span v-else-if="network.logo === 'afa'" class="grid size-11 place-items-center rounded-xl bg-sun-400 text-ink-950 sm:size-12" aria-hidden="true">
+              <span class="rounded-full border-2 border-ink-950 px-1.5 py-0.5 text-[8px] leading-none font-black tracking-tight">AFA</span>
             </span>
             <span v-else class="grid size-11 place-items-center rounded-xl bg-black text-sun-400 ring-1 ring-white/10 sm:size-12" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">

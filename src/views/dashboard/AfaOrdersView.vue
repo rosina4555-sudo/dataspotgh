@@ -48,7 +48,7 @@ onMounted(() => load(1))
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-sm text-mist-400">Your MTN AFA registrations and their current status.</p>
       <RouterLink
-        :to="{ name: 'dashboard-buy' }"
+        :to="{ name: 'dashboard-buy', query: { network: 'afa' } }"
         class="rounded-xl bg-sun-400 px-4 py-2 text-sm font-bold text-ink-950 hover:bg-sun-300"
       >
         Buy AFA
