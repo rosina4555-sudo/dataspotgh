@@ -22,6 +22,11 @@
       rel="stylesheet"
     />
     <title>DataSpot GH · Buy data in minutes</title>
+    <script>
+      if (window.location.pathname.startsWith('/store/')) {
+        document.documentElement.classList.add('store-route')
+      }
+    </script>
     <style>
       html,
       body {
@@ -32,16 +37,109 @@
         position: fixed;
         inset: 0;
         z-index: 70;
-        display: grid;
-        place-items: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
         background: #101828;
-        transition: opacity 0.25s ease;
+        color: #f6f8fc;
+        font-family: "Space Grotesk", "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        transition: opacity 0.4s ease;
       }
       #boot.boot-done {
         opacity: 0;
         pointer-events: none;
       }
-      #boot .boot-spinner {
+      #boot .boot-mark {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #boot img {
+        display: block;
+        width: 96px;
+        height: 96px;
+        object-fit: contain;
+        animation: boot-bob 1.6s ease-in-out infinite;
+        filter: drop-shadow(0 10px 18px rgb(255 209 46 / 0.28));
+      }
+      #boot .boot-shadow {
+        width: 52px;
+        height: 7px;
+        margin-top: 4px;
+        border-radius: 999px;
+        background: rgb(0 0 0 / 0.45);
+        animation: boot-shadow 1.6s ease-in-out infinite;
+      }
+      #boot .boot-name {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      #boot .boot-name span {
+        color: #ffd12e;
+        font-weight: 600;
+      }
+      #boot .boot-bar {
+        width: 148px;
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #1e2939;
+      }
+      #boot .boot-bar span {
+        display: block;
+        width: 44%;
+        height: 100%;
+        border-radius: 999px;
+        background: #ffd12e;
+        animation: boot-bar 1.25s ease-in-out infinite;
+      }
+      @keyframes boot-bob {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-7px);
+        }
+      }
+      @keyframes boot-shadow {
+        0%,
+        100% {
+          transform: scaleX(1);
+          opacity: 0.6;
+        }
+        50% {
+          transform: scaleX(0.7);
+          opacity: 0.3;
+        }
+      }
+      @keyframes boot-bar {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot img,
+        #boot .boot-shadow,
+        #boot .boot-bar span {
+          animation: none;
+        }
+      }
+      html.store-route #boot .boot-mark,
+      html.store-route #boot .boot-name,
+      html.store-route #boot .boot-bar {
+        display: none;
+      }
+      html.store-route #boot::after {
+        content: "";
         width: 42px;
         height: 42px;
         border-radius: 999px;
@@ -55,7 +153,7 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #boot .boot-spinner {
+        html.store-route #boot::after {
           animation: none;
         }
       }
@@ -63,9 +161,11 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="boot" role="status" aria-label="Loading">
-      <span class="boot-spinner" aria-hidden="true"></span>
-    </div>
+    <div id="boot" role="status" aria-label="Loading DataSpot GH">
+      <div class="boot-mark">
+        <img src="/logo-192.png" alt="" aria-hidden="true" />
+        <span class="boot-shadow"></span>
+      </div>
       <p class="boot-name">DataSpot <span>GH</span></p>
       <div class="boot-bar"><span></span></div>
     </div>
