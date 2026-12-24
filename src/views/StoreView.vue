@@ -604,7 +604,23 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div>
+  <div
+    v-if="loading"
+    class="grid min-h-screen place-items-center bg-ink-950 px-6"
+    role="status"
+    aria-live="polite"
+    aria-label="Loading store"
+  >
+    <div class="flex flex-col items-center gap-4">
+      <div class="relative grid size-14 place-items-center" aria-hidden="true">
+        <span class="absolute inset-0 animate-spin rounded-full border-2 border-ink-700 border-t-sun-400"></span>
+        <span class="size-2.5 rounded-full bg-sun-400"></span>
+      </div>
+      <p class="text-sm font-medium text-mist-300">Loading store…</p>
+    </div>
+  </div>
+
+  <div v-else>
     <header class="sticky top-0 z-30 border-b border-ink-800/80 bg-ink-950/95 backdrop-blur-md">
       <div class="page-wrap flex h-16 items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
@@ -681,17 +697,7 @@ onUnmounted(() => {
 
     <DeliveryStatsBanner />
 
-    <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
-      <div class="grid grid-cols-4 gap-2 sm:gap-3">
-        <div v-for="n in 4" :key="n" class="h-16 rounded-2xl bg-ink-800 sm:h-20"></div>
-      </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div v-for="n in 6" :key="n" class="h-52 rounded-2xl bg-ink-800"></div>
-      </div>
-      <span class="sr-only">Loading bundles…</span>
-    </div>
-
-    <div v-else-if="loadError" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center" role="alert">
+    <div v-if="loadError" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center" role="alert">
       <p class="text-sm text-red-300">{{ loadError }}</p>
       <button
         type="button"
