@@ -13,6 +13,7 @@ const NETWORK_LABELS = {
   telecel: 'Telecel',
   airtel: 'AirtelTigo',
   mashup: 'MashUp',
+  afa: 'AFA',
 }
 
 const loading = ref(true)

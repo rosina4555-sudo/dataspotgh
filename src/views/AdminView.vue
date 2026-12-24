@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
 import ProfileView from '@/views/dashboard/ProfileView.vue'
-import { formatDateTime } from '@/lib/account'
+import { formatDateTime, orderStatusInfo } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
@@ -35,6 +35,14 @@ const adminTabs = [
     subtitle: 'Track payments, fulfilment and retries across customer orders.',
     tile: 'bg-[#17345c] text-[#4da3ff]',
     paths: ['M6 4h12v16H6z', 'M9 9h6', 'M9 13h6', 'M9 17h4'],
+  },
+  {
+    id: 'afa',
+    label: 'MTN AFA',
+    title: 'MTN AFA registrations',
+    subtitle: 'Set AFA prices, view registrations and follow provider status.',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', 'M9 12l2 2 4-4'],
   },
   {
     id: 'users',
@@ -97,8 +105,12 @@ const activeTab = ref(initialTab)
 const data = ref(null)
 const listLoading = ref(false)
 const packageOptions = ref([])
-const pagination = reactive({ bundles: null, orders: null, users: null, refunds: null, packages: null, stores: null, withdrawals: null })
-const pages = reactive({ bundles: 1, orders: 1, users: 1, refunds: 1, packages: 1, stores: 1, withdrawals: 1 })
+const pagination = reactive({ bundles: null, orders: null, afa: null, users: null, refunds: null, packages: null, stores: null, withdrawals: null })
+const pages = reactive({ bundles: 1, orders: 1, afa: 1, users: 1, refunds: 1, packages: 1, stores: 1, withdrawals: 1 })
+const afaData = ref(null)
+const afaOrders = ref([])
+const afaForm = reactive({ price: '', agentPrice: '', active: true })
+const afaSaving = ref(false)
 const withdrawalCounts = ref({ pending: 0, processing: 0, success: 0, failed: 0, rejected: 0, cancelled: 0 })
 const withdrawalAmounts = ref({})
 const storeActionLoading = ref('')
@@ -294,6 +306,17 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'orders') {
       result = await api.adminOrders(session.token, pageNumber, 10)
       data.value.orders = result.orders ?? []
+    } else if (tab === 'afa') {
+      const [settingsResult, ordersResult] = await Promise.all([
+        api.adminAfa(session.token),
+        api.adminAfaOrders(session.token, pageNumber, 10),
+      ])
+      afaData.value = settingsResult
+      afaOrders.value = ordersResult.orders ?? []
+      afaForm.price = ((settingsResult.pricing?.price_pesewas ?? 0) / 100).toFixed(2)
+      afaForm.agentPrice = ((settingsResult.pricing?.agent_price_pesewas ?? 0) / 100).toFixed(2)
+      afaForm.active = Boolean(settingsResult.pricing?.active)
+      result = ordersResult
     } else if (tab === 'refunds') {
       result = await api.adminRefunds(session.token, pageNumber, 10)
       data.value.refunds = result.refunds ?? []
@@ -362,6 +385,8 @@ async function refreshAfterAction() {
       stores: data.value?.stores ?? [],
       agents: data.value?.agents ?? [],
       withdrawals: data.value?.withdrawals ?? [],
+      afaData: afaData.value,
+      afaOrders: afaOrders.value,
     }
     await loadTab(activeTab.value, pages[activeTab.value] || 1)
   } catch (error) {
@@ -393,6 +418,7 @@ async function load() {
       ...overview,
       bundles: [],
       orders: [],
+      afaOrders: [],
       users: [],
       refunds: [],
       packages: [],
@@ -430,6 +456,39 @@ async function setVisibility(active, network = '') {
     actionError.value = error.message
   } finally {
     bulkLoading.value = ''
+  }
+}
+
+async function saveAfaSettings() {
+  const price = Math.round(Number(afaForm.price) * 100)
+  const agentPrice = Math.round(Number(afaForm.agentPrice) * 100)
+  if (!Number.isFinite(price) || price < 100) {
+    actionError.value = 'Enter a valid AFA retail price.'
+    return
+  }
+  if (!Number.isFinite(agentPrice) || agentPrice < 100) {
+    actionError.value = 'Enter a valid AFA agent base price.'
+    return
+  }
+  afaSaving.value = true
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminUpdateAfa(getSession().token, {
+      price_pesewas: price,
+      agent_price_pesewas: agentPrice,
+      active: Boolean(afaForm.active),
+    })
+    afaData.value = result
+    afaForm.price = ((result.pricing?.price_pesewas ?? 0) / 100).toFixed(2)
+    afaForm.agentPrice = ((result.pricing?.agent_price_pesewas ?? 0) / 100).toFixed(2)
+    afaForm.active = Boolean(result.pricing?.active)
+    actionSuccess.value = 'AFA pricing saved.'
+    await loadTab('afa', pages.afa || 1)
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    afaSaving.value = false
   }
 }
 
@@ -990,6 +1049,7 @@ onMounted(load)
                 <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Orders</p>
                 <p class="num mt-2 font-display text-2xl font-bold text-white">{{ data.stats.orders_total }}</p>
                 <p class="num mt-1 text-xs text-mist-400">{{ data.stats.today_orders || 0 }} today · {{ data.stats.processing_orders }} processing · {{ data.stats.delivered_orders }} delivered · {{ data.stats.failed_orders }} failed</p>
+                <p class="num mt-1 text-xs text-mist-400">AFA: {{ data.stats.afa_orders || 0 }} orders · GHS {{ ghs(data.stats.afa_revenue_pesewas) }} revenue · {{ data.stats.afa_processing_orders || 0 }} processing</p>
               </div>
               <div class="dash-card p-5">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Store sales</p>
@@ -1287,6 +1347,81 @@ onMounted(load)
               :meta="pagination.bundles"
               @change="(page) => goToPage('bundles', page)"
             />
+          </div>
+
+          <div v-else-if="activeTab === 'afa'" class="mt-6 space-y-4">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Retail price (GHS)</p>
+                <input v-model="afaForm.price" type="number" min="0" step="0.01" class="field mt-2" aria-label="AFA retail price" />
+              </div>
+              <div class="dash-card p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Agent base price (GHS)</p>
+                <input v-model="afaForm.agentPrice" type="number" min="0" step="0.01" class="field mt-2" aria-label="AFA agent base price" />
+              </div>
+              <div class="dash-card flex flex-col justify-between gap-3 p-4">
+                <label class="inline-flex items-center gap-2 text-sm font-semibold text-mist-200">
+                  <input v-model="afaForm.active" type="checkbox" class="size-4 rounded" />
+                  AFA is visible and on sale
+                </label>
+                <button type="button" class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300 disabled:opacity-60" :disabled="afaSaving" @click="saveAfaSettings">
+                  {{ afaSaving ? 'Saving…' : 'Save AFA pricing' }}
+                </button>
+              </div>
+              <div class="dash-card p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400">Registrations</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ afaData?.counts?.total ?? 0 }}</p>
+                <p class="num mt-1 text-xs text-mist-400">{{ afaData?.counts?.active ?? 0 }} active · {{ afaData?.counts?.completed ?? 0 }} completed · {{ afaData?.counts?.failed ?? 0 }} failed</p>
+                <p class="num mt-1 text-xs text-mist-400">Revenue: GHS {{ ghs(afaData?.counts?.revenue_pesewas) }}</p>
+              </div>
+            </div>
+
+            <div class="dash-card overflow-x-auto">
+              <table class="w-full min-w-[1100px] text-left text-sm">
+                <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Ref</th>
+                    <th class="px-4 py-3 font-semibold">Customer</th>
+                    <th class="px-4 py-3 font-semibold">Ghana Card</th>
+                    <th class="px-4 py-3 font-semibold">DOB</th>
+                    <th class="px-4 py-3 font-semibold">Location</th>
+                    <th class="px-4 py-3 font-semibold">Region</th>
+                    <th class="px-4 py-3 font-semibold">Source</th>
+                    <th class="px-4 py-3 font-semibold">Amount</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Provider ref</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-if="afaOrders.length === 0">
+                    <td colspan="10" class="px-4 py-8 text-center text-sm text-mist-400">No AFA registrations yet.</td>
+                  </tr>
+                  <tr v-for="order in afaOrders" :key="order.ref" class="border-b border-dash-700/50 align-top">
+                    <td class="num px-4 py-3 font-semibold text-sun-400">{{ order.ref }}</td>
+                    <td class="px-4 py-3 text-mist-100">
+                      <p class="font-semibold">{{ order.fullName }}</p>
+                      <p class="num text-xs text-mist-400">{{ order.phoneNumber }}</p>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-300">{{ order.ghanaCardNumber || '—' }}</td>
+                    <td class="px-4 py-3 text-mist-300">{{ order.dateOfBirth || '—' }}</td>
+                    <td class="px-4 py-3 text-mist-300">{{ order.location || '—' }}</td>
+                    <td class="px-4 py-3 text-mist-300">{{ order.region || '—' }}</td>
+                    <td class="px-4 py-3 text-mist-300">
+                      {{ order.source }}<span v-if="order.store?.name"> · {{ order.store.name }}</span>
+                    </td>
+                    <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(order.amountPesewas) }}</td>
+                    <td class="px-4 py-3">
+                      <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
+                        {{ orderStatusInfo(order.status).label }}
+                      </span>
+                      <p v-if="order.providerStatus" class="mt-1 text-[11px] text-mist-400">{{ order.providerStatus }}</p>
+                    </td>
+                    <td class="num px-4 py-3 text-xs text-mist-300">{{ order.providerReference || '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <PaginationControls v-if="pagination.afa" :meta="pagination.afa" @change="(page) => goToPage('afa', page)" />
           </div>
 
           <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">

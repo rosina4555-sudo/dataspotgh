@@ -44,6 +44,12 @@ const agentNav = [
     paths: ['M6 4h12v16H6z', 'M9 9h6', 'M9 13h6', 'M9 17h4'],
   },
   {
+    name: 'dashboard-agent-afa-orders',
+    label: 'AFA orders',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', 'M9 12l2 2 4-4'],
+  },
+  {
     name: 'dashboard-agent-earnings',
     label: 'Earnings',
     tile: 'bg-[#103a2c] text-[#34d399]',
@@ -69,6 +75,12 @@ const nav = [
     label: 'Orders',
     tile: 'bg-[#17345c] text-[#4da3ff]',
     paths: ['M12 3 4 7.5v9L12 21l8-4.5v-9z', 'M4 7.5 12 12l8-4.5', 'M12 12v9'],
+  },
+  {
+    name: 'dashboard-afa-orders',
+    label: 'AFA orders',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', 'M9 12l2 2 4-4'],
   },
   {
     name: 'dashboard-transactions',

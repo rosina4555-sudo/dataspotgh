@@ -108,6 +108,10 @@ export const api = {
     if (status && status !== 'all') query.set('status', status)
     return request(`/api/account/orders?${query}`, { token })
   },
+  accountAfaOrders(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/account/afa-orders?${query}`, { token })
+  },
   accountCreateOrder(token, payload) {
     return request('/api/account/orders', { method: 'POST', body: payload, token })
   },
@@ -152,6 +156,10 @@ export const api = {
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
     return request(`/api/agent/store/orders?${query}`, { token })
   },
+  agentAfaOrders(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/agent/store/afa-orders?${query}`, { token })
+  },
   agentSaveStoreBundle(token, payload) {
     return request('/api/agent/store/bundles', { method: 'POST', body: payload, token })
   },
@@ -187,6 +195,16 @@ export const api = {
   adminOrders(token, page = 1, perPage = 10) {
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
     return request(`/api/admin/orders?${query}`, { token })
+  },
+  adminAfa(token) {
+    return request('/api/admin/afa', { token })
+  },
+  adminUpdateAfa(token, payload) {
+    return request('/api/admin/afa', { method: 'PUT', body: payload, token })
+  },
+  adminAfaOrders(token, page = 1, perPage = 10) {
+    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+    return request(`/api/admin/afa-orders?${query}`, { token })
   },
   adminRefunds(token, page = 1, perPage = 10) {
     const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })

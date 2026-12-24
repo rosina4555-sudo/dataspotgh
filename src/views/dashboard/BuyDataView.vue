@@ -19,6 +19,7 @@ const router = useRouter()
 const loading = ref(true)
 const error = ref('')
 const bundles = ref([])
+const afaOffer = ref(null)
 const wallet = ref({ balance_pesewas: 0 })
 const activeNetwork = ref('mtn')
 const selectedId = ref(null)
@@ -37,7 +38,25 @@ let popupHandle = null
 const networkMap = Object.fromEntries(networkConfigs.map((network) => [network.id, network]))
 
 const availableNetworks = computed(() =>
-  networkConfigs.filter((network) => bundles.value.some((bundle) => bundle.network === network.id)),
+  networkConfigs.filter((network) =>
+    network.id === 'afa'
+      ? Boolean(afaOffer.value?.available)
+      : bundles.value.some((bundle) => bundle.network === network.id),
+  ),
+)
+const isAfa = computed(() => activeNetwork.value === 'afa')
+const afaForm = reactive({
+  full_name: '',
+  phone_number: '',
+  ghana_card_number: '',
+  date_of_birth: '',
+  location: '',
+  region: '',
+})
+const afaError = ref('')
+const afaRegions = computed(() => afaOffer.value?.regions ?? [])
+const activePricePesewas = computed(() =>
+  isAfa.value ? Number(afaOffer.value?.pricePesewas ?? 0) : Number(selectedBundle.value?.pricePesewas ?? 0),
 )
 
 const activeNetworkConfig = computed(
@@ -53,6 +72,9 @@ const selectedBundle = computed(
 )
 
 const canPayWithWallet = computed(() => {
+  if (isAfa.value) {
+    return Boolean(afaOffer.value?.available) && wallet.value.balance_pesewas >= activePricePesewas.value
+  }
   if (!selectedBundle.value) return false
   return wallet.value.balance_pesewas >= selectedBundle.value.pricePesewas
 })
@@ -89,6 +111,7 @@ async function load() {
       api.accountWallet(session.token),
     ])
     bundles.value = bundleResult.bundles ?? []
+    afaOffer.value = bundleResult.afa ?? null
     wallet.value = walletResult.wallet ?? { balance_pesewas: 0 }
     if (!form.phone) form.phone = session.user?.phone ?? ''
     const requested = String(route.query.network ?? '').toLowerCase()
@@ -131,9 +154,52 @@ function isFailedPayment(payment) {
 }
 
 async function submitOrder() {
-  if (!selectedBundle.value || submitting.value) return
+  if (submitting.value) return
   phoneError.value = ''
   submitError.value = ''
+
+  if (isAfa.value) {
+    afaError.value = ''
+    if (!afaForm.full_name.trim() || !isValidPhone(afaForm.phone_number) || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
+      afaError.value = 'Fill all AFA registration fields.'
+      return
+    }
+    if (paymentMethod.value === 'wallet' && !canPayWithWallet.value) {
+      afaError.value = 'Not enough wallet balance. Top up your wallet or pay with Mobile Money.'
+      return
+    }
+    submitting.value = true
+    try {
+      const result = await api.accountCreateOrder(getSession().token, {
+        full_name: afaForm.full_name.trim(),
+        phone_number: normalizePhone(afaForm.phone_number),
+        phone: normalizePhone(afaForm.phone_number),
+        ghana_card_number: afaForm.ghana_card_number.trim(),
+        date_of_birth: afaForm.date_of_birth,
+        location: afaForm.location.trim(),
+        region: afaForm.region,
+        network: 'afa',
+        bundle_id: 'afa',
+        payment_method: paymentMethod.value === 'wallet' ? 'wallet' : 'momo',
+      })
+      if (result.wallet) {
+        wallet.value = { ...wallet.value, balance_pesewas: result.wallet.balance_pesewas ?? result.wallet.balance_pesewas }
+      }
+      openCheckout(result)
+    } catch (err) {
+      if (err.status === 401) {
+        clearSession()
+        await router.replace('/login')
+        return
+      }
+      afaError.value = err.message
+    } finally {
+      submitting.value = false
+    }
+    return
+  }
+
+  if (!selectedBundle.value) return
 
   if (!isValidPhone(form.phone)) {
     phoneError.value = 'Enter a valid 10-digit number, for example 024 000 0000.'
@@ -449,7 +515,7 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Choose a network">
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Choose a network">
           <button
             v-for="network in availableNetworks"
             :key="network.id"
@@ -470,6 +536,49 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <section v-if="isAfa">
+        <form class="dash-card border-sun-400/60 p-5 sm:p-6" novalidate @submit.prevent="submitOrder">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="inline-flex rounded-lg bg-sun-400 px-2.5 py-1.5 font-display text-xs font-bold text-ink-950">MTN</span>
+            <h3 class="font-display text-xl font-bold text-mist-50">AFA Registration</h3>
+            <span class="num font-display text-xl font-bold text-sun-400">{{ formatCedis(afaOffer?.price ?? 0) }}</span>
+            <span class="text-sm text-mist-400">3 working days</span>
+          </div>
+          <p class="mt-2 text-sm text-mist-400">Fill in your details and pay the registration fee. The registration is processed within 3 working days after payment.</p>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
+            <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" />
+            <input v-model="afaForm.ghana_card_number" type="text" placeholder="Ghana Card number (GHA-XXXXXXXXX-X)" class="field" />
+            <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
+            <select v-model="afaForm.region" class="field" aria-label="Region">
+              <option value="" disabled>Select region</option>
+              <option v-for="region in afaRegions" :key="region" :value="region">{{ region }}</option>
+            </select>
+            <input v-model="afaForm.location" type="text" placeholder="Location / Town" class="field sm:col-span-2" />
+          </div>
+          <div class="mt-4">
+            <p class="text-sm font-medium text-mist-200">Payment method</p>
+            <div class="mt-1.5 grid gap-3 sm:grid-cols-2" role="group" aria-label="Payment method">
+              <button type="button" class="rounded-xl border px-4 py-3 text-left transition-colors duration-150" :class="paymentMethod === 'momo' ? 'border-sun-400 bg-sun-400/10' : 'border-ink-600 bg-ink-950/40 hover:border-ink-500'" :aria-pressed="paymentMethod === 'momo'" @click="paymentMethod = 'momo'">
+                <span class="block text-sm font-semibold text-mist-50">Mobile Money</span>
+                <span class="mt-0.5 block text-xs text-mist-400">Approve the Paystack prompt</span>
+              </button>
+              <button type="button" class="rounded-xl border px-4 py-3 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50" :class="paymentMethod === 'wallet' ? 'border-sun-400 bg-sun-400/10' : 'border-ink-600 bg-ink-950/40 hover:border-ink-500'" :aria-pressed="paymentMethod === 'wallet'" :disabled="!canPayWithWallet" @click="paymentMethod = 'wallet'">
+                <span class="block text-sm font-semibold text-mist-50">Wallet</span>
+                <span class="mt-0.5 block text-xs text-mist-400">Balance {{ formatCedis(wallet.balance_pesewas / 100) }}</span>
+              </button>
+            </div>
+          </div>
+          <p v-if="afaError" class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">{{ afaError }}</p>
+          <div class="mt-5">
+            <button type="submit" :disabled="submitting" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60">
+              {{ submitting ? 'Placing order…' : paymentMethod === 'wallet' ? `Pay ${formatCedis(afaOffer?.price ?? 0)} from wallet` : `Pay ${formatCedis(afaOffer?.price ?? 0)} with MoMo` }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <template v-else>
       <section>
         <div v-if="visibleBundles.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
           No bundles are available on this network right now.
@@ -645,6 +754,7 @@ onUnmounted(() => {
           </div>
         </form>
       </section>
+      </template>
     </div>
 
     <Teleport to="body">

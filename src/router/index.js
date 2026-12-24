@@ -55,6 +55,12 @@ const router = createRouter({
           meta: { requiresAuth: true, title: 'Orders' },
         },
         {
+          path: 'afa-orders',
+          name: 'dashboard-afa-orders',
+          component: () => import('../views/dashboard/AfaOrdersView.vue'),
+          meta: { requiresAuth: true, title: 'AFA orders' },
+        },
+        {
           path: 'transactions',
           name: 'dashboard-transactions',
           component: () => import('../views/dashboard/TransactionsView.vue'),
@@ -83,6 +89,12 @@ const router = createRouter({
           name: 'dashboard-agent-orders',
           component: () => import('../views/dashboard/AgentStoreOrdersView.vue'),
           meta: { requiresAuth: true, title: 'Store orders', agentOnly: true },
+        },
+        {
+          path: 'agent/afa-orders',
+          name: 'dashboard-agent-afa-orders',
+          component: () => import('../views/dashboard/AgentAfaOrdersView.vue'),
+          meta: { requiresAuth: true, title: 'AFA orders', agentOnly: true },
         },
         {
           path: 'agent/earnings',
