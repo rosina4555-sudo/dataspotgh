@@ -3,6 +3,7 @@ export const NETWORK_LABELS = {
   airtel: 'AT',
   telecel: 'Telecel',
   mashup: 'MashUp',
+  afa: 'AFA',
 }
 
 export const NETWORK_FULL_NAMES = {
@@ -10,6 +11,7 @@ export const NETWORK_FULL_NAMES = {
   airtel: 'AirtelTigo',
   telecel: 'Telecel',
   mashup: 'MashUp',
+  afa: 'MTN AFA',
 }
 
 export function networkName(id) {

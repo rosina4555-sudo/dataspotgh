@@ -15,10 +15,16 @@ const FAILED_PAYMENT_STATUSES = ['failed', 'abandoned', 'mismatch']
 const loading = ref(true)
 const loadError = ref('')
 const allBundles = ref([])
+const afaOffer = ref(null)
 const activeNetworkId = ref(networks[0].id)
-const availableNetworks = computed(() =>
-  networks.filter((network) => allBundles.value.some((bundle) => bundle.network === network.id)),
-)
+const availableNetworks = computed(() => {
+  const list = networks.filter((network) =>
+    network.id === 'afa'
+      ? Boolean(afaOffer.value?.available)
+      : allBundles.value.some((bundle) => bundle.network === network.id),
+  )
+  return list
+})
 const activeNetwork = computed(
   () => networks.find((network) => network.id === activeNetworkId.value) ?? networks[0],
 )
@@ -32,6 +38,7 @@ async function loadBundles() {
   try {
     const result = await api.bundles()
     allBundles.value = result.bundles ?? []
+    afaOffer.value = result.afa ?? null
     if (
       availableNetworks.value.length > 0 &&
       !availableNetworks.value.some((network) => network.id === activeNetworkId.value)
@@ -66,6 +73,61 @@ const selectedRow = computed(() => {
 
 const form = reactive({ name: '', phone: '' })
 const errors = reactive({ name: '', phone: '' })
+const afaForm = reactive({
+  full_name: '',
+  phone_number: '',
+  ghana_card_number: '',
+  date_of_birth: '',
+  location: '',
+  region: '',
+  email: '',
+})
+const afaError = ref('')
+const afaSubmitting = ref(false)
+const afaRegions = computed(() => afaOffer.value?.regions ?? [])
+
+function selectNetworkAfa(id) {
+  selectNetwork(id)
+}
+
+async function submitAfa() {
+  if (afaSubmitting.value || !afaOffer.value?.available) return
+  afaError.value = ''
+  if (!afaForm.full_name.trim() || !isValidPhone(afaForm.phone_number) || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
+    afaError.value = 'Fill all AFA registration fields.'
+    return
+  }
+  if (!afaForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(afaForm.email.trim())) {
+    afaError.value = 'Enter a valid email address for the payment receipt.'
+    return
+  }
+  afaSubmitting.value = true
+  try {
+    const result = await api.createOrder({
+      name: afaForm.full_name.trim(),
+      phone: normalizePhone(afaForm.phone_number),
+      phone_number: normalizePhone(afaForm.phone_number),
+      network: 'afa',
+      bundleId: 'afa',
+      full_name: afaForm.full_name.trim(),
+      ghana_card_number: afaForm.ghana_card_number.trim(),
+      date_of_birth: afaForm.date_of_birth,
+      location: afaForm.location.trim(),
+      region: afaForm.region,
+      email: afaForm.email.trim(),
+    })
+    afaForm.full_name = ''
+    afaForm.ghana_card_number = ''
+    afaForm.date_of_birth = ''
+    afaForm.location = ''
+    afaForm.region = ''
+    openCheckout(result)
+  } catch (error) {
+    afaError.value = error.message
+  } finally {
+    afaSubmitting.value = false
+  }
+}
 const submitError = ref('')
 const submitting = ref(false)
 
@@ -503,6 +565,34 @@ onUnmounted(() => {
       </div>
     </div>
 
+    <template v-if="activeNetwork.id === 'afa'">
+      <section class="rounded-2xl border border-sun-400 bg-linear-to-b from-ink-850 to-ink-900 p-4 sm:p-5" aria-label="Buy MTN AFA registration">
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+          <span class="inline-flex items-center rounded-lg bg-sun-400 px-2.5 py-1.5 font-display text-xs font-bold text-ink-950">MTN</span>
+          <h3 class="font-display text-lg font-bold text-mist-50">AFA Registration</h3>
+          <span class="num font-display text-xl font-bold text-sun-400">{{ formatCedis(afaOffer?.price ?? 0) }}</span>
+        </div>
+        <p class="mt-1 text-center text-xs text-mist-400">Registration is processed within 3 working days after payment.</p>
+        <form class="mx-auto mt-4 grid max-w-xl gap-3 sm:grid-cols-2" novalidate @submit.prevent="submitAfa">
+          <input v-model="afaForm.ghana_card_number" type="text" placeholder="Ghana Card number (GHA-XXXXXXXXX-X)" class="field" />
+          <select v-model="afaForm.region" class="field" aria-label="Region">
+            <option value="" disabled>Select region</option>
+            <option v-for="region in afaRegions" :key="region" :value="region">{{ region }}</option>
+          </select>
+          <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
+          <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" />
+          <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
+          <input v-model="afaForm.location" type="text" placeholder="Location / Town" class="field" />
+          <input v-model="afaForm.email" type="email" placeholder="Email (for payment receipt)" class="field" autocomplete="email" />
+          <p v-if="afaError" class="text-sm text-red-300 sm:col-span-2" role="alert">{{ afaError }}</p>
+          <button type="submit" :disabled="afaSubmitting" class="inline-flex items-center justify-center rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60 sm:col-span-2">
+            {{ afaSubmitting ? 'Placing…' : `Pay ${formatCedis(afaOffer?.price ?? 0)} & submit` }}
+          </button>
+        </form>
+      </section>
+    </template>
+
+    <template v-else>
     <div v-if="bundles.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-300">
       No bundles are available right now.
     </div>
@@ -667,6 +757,7 @@ onUnmounted(() => {
     <p class="text-sm text-mist-400">
       Tap the arrow on a bundle card to open the order form.
     </p>
+    </template>
     </template>
 
     <Teleport to="body">

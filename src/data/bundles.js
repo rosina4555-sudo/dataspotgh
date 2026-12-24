@@ -55,4 +55,18 @@ export const networks = [
     btnClass: 'bg-net-mashup/15 text-net-mashup hover:bg-net-mashup/25',
     roundClass: 'bg-sun-400 text-ink-950 hover:bg-sun-300 active:bg-sun-500',
   },
+  {
+    id: 'afa',
+    name: 'AFA',
+    blurb: 'MTN registration',
+    tabClass: 'bg-sun-400 text-ink-950',
+    chipClass: 'bg-sun-400 text-ink-950',
+    cardClass: 'bg-sun-400 text-ink-950',
+    pillClass: 'border-ink-950/70 text-ink-950',
+    subClass: 'text-ink-950/70',
+    oldClass: 'text-ink-950/50',
+    tagClass: 'bg-ink-950/10 text-ink-950',
+    btnClass: 'bg-ink-950/10 text-ink-950 hover:bg-ink-950/20',
+    roundClass: 'bg-sun-400 text-ink-950 hover:bg-sun-300 active:bg-sun-500',
+  },
 ]
