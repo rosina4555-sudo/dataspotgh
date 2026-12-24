@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import PaystackPop from '@paystack/inline-js'
 import { networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
-import { PAYSTACK_FEE_PERCENT, paymentTotals } from '@/lib/fees'
 import { api } from '@/lib/api'
 import { createOrder, formatPhone, isValidPhone, limitPhone, networkForPhone, normalizePhone, phoneErrorMessage, statusInfo } from '@/lib/orders'
 import { ui } from '@/lib/ui'
@@ -576,10 +575,6 @@ onUnmounted(() => {
           <span class="num font-display text-xl font-bold text-sun-400">{{ formatCedis(afaOffer?.price ?? 0) }}</span>
         </div>
         <p class="mt-1 text-center text-xs text-mist-400">Registration is processed within 3 working days after payment.</p>
-        <p v-if="afaOffer?.price" class="mt-1 text-center text-xs text-mist-300">
-          Total to pay: <span class="num font-semibold text-sun-300">{{ formatCedis(paymentTotals(afaOffer.price).total) }}</span>
-          (includes {{ formatCedis(paymentTotals(afaOffer.price).fee) }} Paystack fee)
-        </p>
         <form class="mx-auto mt-4 grid max-w-xl gap-3 sm:grid-cols-2" novalidate @submit.prevent="submitAfa">
           <input v-model="afaForm.ghana_card_number" type="text" placeholder="Ghana Card number (GHA-XXXXXXXXX-X)" class="field" />
           <select v-model="afaForm.region" class="field" aria-label="Region">
@@ -593,7 +588,7 @@ onUnmounted(() => {
           <input v-model="afaForm.email" type="email" placeholder="Email (for payment receipt)" class="field" autocomplete="email" />
           <p v-if="afaError" class="text-sm text-red-300 sm:col-span-2" role="alert">{{ afaError }}</p>
           <button type="submit" :disabled="afaSubmitting" class="inline-flex items-center justify-center rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60 sm:col-span-2">
-            {{ afaSubmitting ? 'Placing…' : `Pay ${formatCedis(paymentTotals(afaOffer?.price ?? 0).total)} & submit` }}
+            {{ afaSubmitting ? 'Placing…' : `Pay ${formatCedis(afaOffer?.price ?? 0)} & submit` }}
           </button>
         </form>
       </section>
@@ -872,13 +867,9 @@ onUnmounted(() => {
                 <dt class="text-mist-400">Bundle price</dt>
                 <dd class="num font-medium text-mist-100">{{ formatCedis(pending.bundle.price) }}</dd>
               </div>
-              <div class="flex justify-between gap-4">
-                <dt class="text-mist-400">Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%)</dt>
-                <dd class="num font-medium text-mist-100">{{ formatCedis(paymentTotals(pending.bundle.price).fee) }}</dd>
-              </div>
               <div class="flex justify-between gap-4 border-t border-ink-700 pt-2 text-base">
                 <dt class="font-medium text-mist-200">Total to pay</dt>
-                <dd class="num font-display font-bold text-sun-400">{{ formatCedis(paymentTotals(pending.bundle.price).total) }}</dd>
+                <dd class="num font-display font-bold text-sun-400">{{ formatCedis(pending.bundle.price) }}</dd>
               </div>
             </dl>
 
@@ -898,7 +889,7 @@ onUnmounted(() => {
                 :disabled="submitting"
                 @click="confirmPay"
               >
-                {{ submitting ? 'Starting…' : `Pay ${formatCedis(paymentTotals(pending.bundle.price).total)}` }}
+                {{ submitting ? 'Starting…' : `Pay ${formatCedis(pending.bundle.price)}` }}
               </button>
             </div>
           </div>
@@ -1083,16 +1074,10 @@ onUnmounted(() => {
                 {{ formatCedis(checkout.order.amount) }}
               </dd>
             </div>
-            <div v-if="checkout.order.paymentMethod !== 'wallet'" class="flex justify-between gap-4">
-              <dt class="text-mist-400">Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%)</dt>
-              <dd class="num text-right font-medium text-mist-100">
-                {{ formatCedis(paymentTotals(checkout.order.amount).fee) }}
-              </dd>
-            </div>
             <div class="flex justify-between gap-4 border-t border-ink-700 pt-3 text-base">
               <dt class="font-medium text-mist-200">Total</dt>
               <dd class="num text-right font-display font-bold text-sun-400">
-                {{ formatCedis(paymentTotals(checkout.order.amount, checkout.order.paymentMethod).total) }}
+                {{ formatCedis(checkout.order.amount) }}
               </dd>
             </div>
           </dl>
