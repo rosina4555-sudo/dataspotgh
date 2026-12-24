@@ -278,16 +278,7 @@ const memberPerks = [
     </section>
 
     <section id="bundles" class="scroll-mt-24 pt-5 pb-14 sm:pt-7 sm:pb-20">
-      <div class="page-wrap space-y-4 sm:space-y-7">
-        <div>
-          <h2 class="font-display text-2xl font-bold tracking-tight text-mist-50 sm:text-4xl">
-            Pick your bundle
-          </h2>
-          <p class="mt-1.5 max-w-lg text-sm text-mist-300 sm:text-base">
-            Choose a network, tap a bundle, and enter the number. That is the whole checkout.
-          </p>
-        </div>
-
+      <div class="page-wrap">
         <BundleShop />
       </div>
     </section>
