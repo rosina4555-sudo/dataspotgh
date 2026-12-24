@@ -458,7 +458,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
       <div class="grid grid-cols-4 gap-2 sm:gap-3">
         <div v-for="n in 4" :key="n" class="h-16 rounded-2xl bg-ink-800 sm:h-20"></div>
@@ -481,24 +481,26 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-    <div v-if="availableNetworks.length > 0" class="grid grid-cols-4 gap-2 sm:gap-3" role="group" aria-label="Choose a network">
-      <button
-        v-for="network in availableNetworks"
-        :key="network.id"
-        type="button"
-        :aria-pressed="activeNetworkId === network.id"
-        class="flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 py-3 text-center transition-opacity duration-150 sm:items-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left"
-        :class="[
-          network.tabClass,
-          activeNetworkId === network.id
-            ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950'
-            : 'opacity-80 hover:opacity-100',
-        ]"
-        @click="selectNetwork(network.id)"
-      >
-        <span class="font-display text-xs leading-tight font-bold sm:text-lg sm:leading-none">{{ network.name }}</span>
-        <span class="hidden text-xs font-medium opacity-80 sm:block">{{ network.blurb }}</span>
-      </button>
+    <div v-if="availableNetworks.length > 0" class="rounded-2xl bg-ink-850/70 p-1.5 sm:p-2" role="group" aria-label="Choose a network">
+      <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+        <button
+          v-for="network in availableNetworks"
+          :key="network.id"
+          type="button"
+          :aria-pressed="activeNetworkId === network.id"
+          class="flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 py-3 text-center transition-opacity duration-150 sm:items-start sm:rounded-2xl sm:px-4 sm:py-3.5 sm:text-left"
+          :class="[
+            network.tabClass,
+            activeNetworkId === network.id
+              ? 'ring-2 ring-mist-50'
+              : 'opacity-80 hover:opacity-100',
+          ]"
+          @click="selectNetwork(network.id)"
+        >
+          <span class="font-display text-xs leading-tight font-bold sm:text-lg sm:leading-none">{{ network.name }}</span>
+          <span class="hidden text-xs font-medium opacity-80 sm:block">{{ network.blurb }}</span>
+        </button>
+      </div>
     </div>
 
     <div v-if="bundles.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-8 text-center text-sm text-mist-300">
