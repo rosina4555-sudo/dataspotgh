@@ -49,6 +49,20 @@ export function orderStatusInfo(status) {
   return ACCOUNT_ORDER_STATUS[status] ?? ACCOUNT_ORDER_STATUS.pending
 }
 
+// A failed order can fail before payment or after payment. Show the real stage
+// so a delivery failure is never labelled as a payment failure.
+export function orderDisplayInfo(order) {
+  const status = order?.status
+  if (status === 'failed') {
+    const paid = Boolean(order?.paidAt) || order?.failureStage === 'fulfilment' || ['paid', 'processing'].includes(order?.fulfilmentStatus)
+    if (paid) {
+      return { label: 'Delivery failed', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' }
+    }
+    return { label: 'Payment failed', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' }
+  }
+  return orderStatusInfo(status)
+}
+
 export const ORDER_FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'pending', label: 'Pending' },

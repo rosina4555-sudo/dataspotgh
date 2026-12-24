@@ -8,7 +8,7 @@ import { ui } from '@/lib/ui'
 import {
   formatDateTime,
   networkName,
-  orderStatusInfo,
+  orderDisplayInfo,
   transactionStatusInfo,
 } from '@/lib/account'
 
@@ -514,8 +514,8 @@ onMounted(load)
               </div>
               <div class="flex items-center gap-3">
                 <span class="num text-sm font-semibold text-mist-100">{{ formatCedis(order.amount) }}</span>
-                <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
-                  {{ orderStatusInfo(order.status).label }}
+                <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderDisplayInfo(order).pillClass">
+                  {{ orderDisplayInfo(order).label }}
                 </span>
               </div>
             </li>

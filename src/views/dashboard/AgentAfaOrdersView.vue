@@ -5,7 +5,7 @@ import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
-import { formatDateTime, orderStatusInfo } from '@/lib/account'
+import { formatDateTime, orderDisplayInfo } from '@/lib/account'
 import { formatPhone } from '@/lib/orders'
 
 const router = useRouter()
@@ -69,8 +69,8 @@ onMounted(() => load(1))
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <p class="font-display text-lg font-bold text-mist-50">MTN AFA Registration</p>
-              <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
-                {{ orderStatusInfo(order.status).label }}
+              <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderDisplayInfo(order).pillClass">
+                {{ orderDisplayInfo(order).label }}
               </span>
             </div>
             <p class="num mt-1 text-sm font-semibold text-sun-400">{{ order.ref }}</p>
@@ -99,6 +99,13 @@ onMounted(() => load(1))
             <dd class="mt-0.5 text-mist-200">{{ formatDateTime(order.createdAt) }}</dd>
           </div>
         </dl>
+
+        <p v-if="order.status === 'failed'" class="mt-3 text-xs text-red-300">
+          {{ order.failureReason || order.providerError || 'The registration could not be completed.' }}
+        </p>
+        <p v-else-if="order.refundState === 'refunded'" class="mt-3 text-xs text-mint-400">
+          Refunded to the customer.
+        </p>
       </li>
     </ul>
 
