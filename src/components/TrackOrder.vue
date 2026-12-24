@@ -18,6 +18,7 @@ const mode = ref('phone')
 const query = ref('')
 const searched = ref(false)
 const result = ref(null)
+const orders = ref([])
 const loading = ref(false)
 const errorMessage = ref('')
 const inputEl = ref(null)
@@ -121,9 +122,16 @@ function networkName(id) {
 function reset() {
   query.value = ''
   result.value = null
+  orders.value = []
   searched.value = false
   errorMessage.value = ''
   loading.value = false
+}
+
+function openOrder(order) {
+  result.value = order
+  searched.value = true
+  nextTick(() => closeEl.value?.focus())
 }
 
 function setMode(next) {
@@ -145,6 +153,7 @@ async function runSearch() {
     query.value = normalizePhone(query.value)
     if (!isValidPhone(query.value)) {
       result.value = null
+      orders.value = []
       searched.value = true
       errorMessage.value = 'Enter a valid 10-digit number, for example 024 000 0000.'
       return
@@ -154,6 +163,7 @@ async function runSearch() {
     query.value = normalizeRef(query.value)
     if (!query.value) {
       result.value = null
+      orders.value = []
       searched.value = true
       errorMessage.value = 'Enter your order reference.'
       return
@@ -164,9 +174,12 @@ async function runSearch() {
   loading.value = true
   searched.value = false
   result.value = null
+  orders.value = []
   try {
     const data = await trackOrder(params)
-    result.value = data.order
+    const list = Array.isArray(data.orders) ? data.orders : data.order ? [data.order] : []
+    orders.value = list
+    result.value = list.length === 1 ? list[0] : null
   } catch (error) {
     errorMessage.value = error.message
   } finally {
@@ -191,6 +204,7 @@ watch(
     mode.value = 'reference'
     searched.value = false
     result.value = null
+    orders.value = []
     errorMessage.value = ''
     query.value = normalizeRef(value)
     runSearch()
@@ -378,6 +392,46 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="mt-6 w-full rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+              @click="trackAnother"
+            >
+              Track another order
+            </button>
+          </template>
+
+          <template v-else-if="orders.length > 0">
+            <div aria-live="polite">
+              <p class="text-sm text-mist-400">Found {{ orders.length }} orders for</p>
+              <p class="num font-display text-xl font-bold text-mist-50">{{ formatPhone(query) }}</p>
+              <p class="mt-1 text-xs text-mist-400">Tap an order to see its details and timeline.</p>
+            </div>
+
+            <ul class="mt-4 space-y-2.5">
+              <li v-for="order in orders" :key="order.ref">
+                <button
+                  type="button"
+                  class="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-ink-700 bg-ink-850 px-3.5 py-3 text-left transition-colors duration-150 hover:border-sun-400/60 hover:bg-ink-800"
+                  @click="openOrder(order)"
+                >
+                  <span class="min-w-0">
+                    <span class="num block text-sm font-bold text-sun-400">{{ order.ref }}</span>
+                    <span class="mt-0.5 block text-sm text-mist-200">
+                      {{ networkName(order.network) }} {{ order.bundleSize }} · {{ formatCedis(order.amount) }}
+                    </span>
+                    <span class="mt-0.5 block text-xs text-mist-400">{{ formatDate(order.createdAt) }}</span>
+                  </span>
+                  <span
+                    class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold"
+                    :class="orderDisplayInfo(order).pillClass"
+                  >
+                    {{ orderDisplayInfo(order).label }}
+                  </span>
+                </button>
+              </li>
+            </ul>
+
+            <button
+              type="button"
+              class="mt-5 w-full rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
               @click="trackAnother"
             >
               Track another order
