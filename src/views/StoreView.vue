@@ -6,7 +6,7 @@ import { networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
 import { fetchSupportPhone } from '@/lib/contact'
-import { formatPhone, isValidPhone, normalizePhone, statusInfo } from '@/lib/orders'
+import { formatPhone, isValidPhone, limitPhone, normalizePhone, phoneErrorMessage, statusInfo } from '@/lib/orders'
 import { copyText, shareFeedback, shareLink } from '@/lib/share'
 import { ui } from '@/lib/ui'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
@@ -171,8 +171,12 @@ const afaRegions = computed(() => afaOffer.value?.regions ?? [])
 async function submitAfa() {
   if (afaSubmitting.value || !afaOffer.value?.available) return
   afaError.value = ''
-  if (!afaForm.full_name.trim() || !isValidPhone(afaForm.phone_number) || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
+  if (!afaForm.full_name.trim() || !afaForm.phone_number.trim() || !afaForm.ghana_card_number.trim() || !afaForm.date_of_birth || !afaForm.location.trim() || !afaForm.region) {
     afaError.value = 'Fill all AFA registration fields.'
+    return
+  }
+  if (!isValidPhone(afaForm.phone_number)) {
+    afaError.value = 'Enter a valid 10-digit phone number, for example 024 000 0000.'
     return
   }
   if (!afaForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(afaForm.email.trim())) {
@@ -266,9 +270,7 @@ function toggleBundle(bundle) {
 
 function validate() {
   errors.name = form.name.trim().length >= 2 ? '' : 'Enter the name for this order.'
-  errors.phone = isValidPhone(form.phone)
-    ? ''
-    : 'Enter a valid 10-digit number, for example 024 000 0000.'
+  errors.phone = phoneErrorMessage(form.phone, activeNetwork.value.id)
   return !errors.name && !errors.phone
 }
 
@@ -735,7 +737,7 @@ onUnmounted(() => {
             <option v-for="region in afaRegions" :key="region" :value="region">{{ region }}</option>
           </select>
           <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
-          <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" />
+          <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" @input="afaForm.phone_number = limitPhone(afaForm.phone_number)" />
           <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
           <input v-model="afaForm.location" type="text" placeholder="Location / Town" class="field" />
           <input v-model="afaForm.email" type="email" placeholder="Email (for payment receipt)" class="field" autocomplete="email" />
@@ -867,6 +869,7 @@ onUnmounted(() => {
                 v-model="form.phone"
                 type="tel"
                 inputmode="tel"
+               
                 name="phone"
                 autocomplete="tel"
                 placeholder="0XXXXXXXXX"
@@ -874,7 +877,7 @@ onUnmounted(() => {
                 :class="{ 'field-error': errors.phone }"
                 :aria-invalid="Boolean(errors.phone)"
                 aria-describedby="buy-phone-error"
-                @input="errors.phone = ''; submitError = ''"
+                @input="form.phone = limitPhone(form.phone); errors.phone = ''; submitError = ''"
               />
               <p v-if="errors.phone" id="buy-phone-error" class="mt-1.5 text-sm text-red-300">
                 {{ errors.phone }}

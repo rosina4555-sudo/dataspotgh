@@ -1146,7 +1146,7 @@ onMounted(load)
                 <p class="mt-1 text-xs text-mist-400">Latest 5 orders from the main store and agent stores.</p>
               </div>
               <div class="overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
+                <table class="w-full min-w-[860px] text-left text-sm">
                   <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                     <tr>
                       <th class="px-4 py-3 font-semibold">Order</th>
@@ -1154,12 +1154,13 @@ onMounted(load)
                       <th class="px-4 py-3 font-semibold">Bundle</th>
                       <th class="px-4 py-3 font-semibold">Source</th>
                       <th class="px-4 py-3 font-semibold">Amount</th>
+                      <th class="px-4 py-3 font-semibold">Placed</th>
                       <th class="px-4 py-3 font-semibold">Status</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-dash-700/50">
                     <tr v-if="(data.recent_orders ?? []).length === 0">
-                      <td colspan="6" class="px-4 py-8 text-center text-sm text-mist-400">No orders yet.</td>
+                      <td colspan="7" class="px-4 py-8 text-center text-sm text-mist-400">No orders yet.</td>
                     </tr>
                     <tr v-for="order in data.recent_orders ?? []" :key="order.ref" class="hover:bg-dash-850/40">
                       <td class="num px-4 py-3 font-semibold text-sun-400">{{ order.ref }}</td>
@@ -1169,6 +1170,7 @@ onMounted(load)
                         {{ order.source === 'store' ? `Store: ${order.store?.name ?? '—'}` : order.source === 'account' ? 'Account' : 'Guest' }}
                       </td>
                       <td class="num px-4 py-3 text-white">GHS {{ ghs(order.amount_pesewas) }}</td>
+                      <td class="px-4 py-3 text-xs text-mist-400">{{ formatDateTime(order.created_at) }}</td>
                       <td class="px-4 py-3 text-xs uppercase text-mist-300">{{ order.status }}</td>
                     </tr>
                   </tbody>
@@ -1377,11 +1379,12 @@ onMounted(load)
             </div>
 
             <div class="dash-card overflow-x-auto">
-              <table class="w-full min-w-[1100px] text-left text-sm">
+              <table class="w-full min-w-[1240px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Ref</th>
                     <th class="px-4 py-3 font-semibold">Customer</th>
+                    <th class="px-4 py-3 font-semibold">Placed</th>
                     <th class="px-4 py-3 font-semibold">Ghana Card</th>
                     <th class="px-4 py-3 font-semibold">DOB</th>
                     <th class="px-4 py-3 font-semibold">Location</th>
@@ -1394,7 +1397,7 @@ onMounted(load)
                 </thead>
                 <tbody>
                   <tr v-if="afaOrders.length === 0">
-                    <td colspan="10" class="px-4 py-8 text-center text-sm text-mist-400">No AFA registrations yet.</td>
+                    <td colspan="11" class="px-4 py-8 text-center text-sm text-mist-400">No AFA registrations yet.</td>
                   </tr>
                   <tr v-for="order in afaOrders" :key="order.ref" class="border-b border-dash-700/50 align-top">
                     <td class="num px-4 py-3 font-semibold text-sun-400">{{ order.ref }}</td>
@@ -1402,6 +1405,7 @@ onMounted(load)
                       <p class="font-semibold">{{ order.fullName }}</p>
                       <p class="num text-xs text-mist-400">{{ order.phoneNumber }}</p>
                     </td>
+                    <td class="px-4 py-3 text-xs whitespace-nowrap text-mist-400">{{ formatDateTime(order.createdAt) }}</td>
                     <td class="num px-4 py-3 text-mist-300">{{ order.ghanaCardNumber || '—' }}</td>
                     <td class="px-4 py-3 text-mist-300">{{ order.dateOfBirth || '—' }}</td>
                     <td class="px-4 py-3 text-mist-300">{{ order.location || '—' }}</td>
@@ -1429,10 +1433,11 @@ onMounted(load)
 
           <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">
             <div class="dash-card overflow-x-auto">
-              <table class="w-full min-w-[1040px] text-left text-sm">
+              <table class="w-full min-w-[1160px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Order</th>
+                    <th class="px-4 py-3 font-semibold">Placed</th>
                     <th class="px-4 py-3 font-semibold">Customer</th>
                     <th class="px-4 py-3 font-semibold">Source</th>
                     <th class="px-4 py-3 font-semibold">Amount</th>
@@ -1445,10 +1450,11 @@ onMounted(load)
                 </thead>
                 <tbody class="divide-y divide-dash-700/50">
                   <tr v-if="!listLoading && data.orders.length === 0">
-                    <td colspan="9" class="px-4 py-10 text-center text-sm text-mist-400">No orders yet.</td>
+                    <td colspan="10" class="px-4 py-10 text-center text-sm text-mist-400">No orders yet.</td>
                   </tr>
                   <tr v-for="order in data.orders" :key="order.id" class="transition-colors hover:bg-dash-850/40">
                     <td class="num px-4 py-3 font-semibold text-white">{{ order.ref }}</td>
+                    <td class="px-4 py-3 text-xs whitespace-nowrap text-mist-400">{{ formatDateTime(order.created_at) }}</td>
                     <td class="px-4 py-3 text-mist-200">
                       {{ order.customer_name }}
                       <p class="text-xs text-mist-400">{{ order.phone }} · {{ order.bundle_size }}</p>
