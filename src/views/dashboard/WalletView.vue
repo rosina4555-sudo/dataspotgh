@@ -5,6 +5,7 @@ import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
+import { PAYSTACK_FEE_PERCENT, paymentTotals } from '@/lib/fees'
 import { formatDateTime, transactionStatusInfo } from '@/lib/account'
 import { openPaystackPopup } from '@/lib/paystack'
 
@@ -30,6 +31,7 @@ let pollStartedAt = 0
 let popupHandle = null
 
 const amountPesewas = computed(() => Math.round(Number(amount.value) * 100))
+const topupTotals = computed(() => paymentTotals(amountPesewas.value / 100))
 
 function stopPoll() {
   if (pollTimer) {
@@ -387,6 +389,13 @@ onUnmounted(() => {
             <p v-if="amountError" id="wallet-amount-error" class="mt-1.5 text-sm text-red-300">
               {{ amountError }}
             </p>
+            <p v-if="topupTotals.totalPesewas > 0" class="mt-2 text-xs text-mist-400">
+              Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%):
+              <span class="num">{{ formatCedis(topupTotals.fee) }}</span>.
+              Total to pay:
+              <span class="num font-semibold text-sun-300">{{ formatCedis(topupTotals.total) }}</span>.
+              <span class="num">{{ formatCedis(topupTotals.base) }}</span> goes into your wallet.
+            </p>
           </div>
 
           <p v-if="submitError" class="rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
@@ -398,7 +407,7 @@ onUnmounted(() => {
             class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
             :disabled="submitting"
           >
-            {{ submitting ? 'Starting top-up…' : 'Top up with MoMo' }}
+            {{ submitting ? 'Starting top-up…' : topupTotals.totalPesewas > 0 ? `Pay ${formatCedis(topupTotals.total)} with MoMo` : 'Top up with MoMo' }}
           </button>
         </form>
       </section>
@@ -545,8 +554,16 @@ onUnmounted(() => {
               <dd class="num text-right font-medium text-mist-100">{{ topup.data.reference }}</dd>
             </div>
             <div class="flex justify-between gap-4">
-              <dt class="text-mist-400">Amount</dt>
-              <dd class="num text-right font-display font-bold text-sun-400">{{ formatCedis(topup.data.amount) }}</dd>
+              <dt class="text-mist-400">Amount added</dt>
+              <dd class="num text-right font-medium text-mist-100">{{ formatCedis(topup.data.amount) }}</dd>
+            </div>
+            <div class="flex justify-between gap-4">
+              <dt class="text-mist-400">Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%)</dt>
+              <dd class="num text-right font-medium text-mist-100">{{ formatCedis(topup.data.fee ?? 0) }}</dd>
+            </div>
+            <div class="flex justify-between gap-4 border-t border-ink-700 pt-2">
+              <dt class="font-medium text-mist-200">Total charged</dt>
+              <dd class="num text-right font-display font-bold text-sun-400">{{ formatCedis(topup.data.total ?? topup.data.amount) }}</dd>
             </div>
           </dl>
 
