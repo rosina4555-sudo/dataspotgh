@@ -134,6 +134,12 @@ function openOrder(order) {
   nextTick(() => closeEl.value?.focus())
 }
 
+function backToList() {
+  result.value = null
+  searched.value = true
+  nextTick(() => inputEl.value?.focus())
+}
+
 function setMode(next) {
   if (mode.value === next) return
   mode.value = next
@@ -389,13 +395,36 @@ onBeforeUnmount(() => {
               </ol>
             </div>
 
-            <button
-              type="button"
-              class="mt-6 w-full rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
-              @click="trackAnother"
-            >
-              Track another order
-            </button>
+            <div class="mt-6 space-y-2.5">
+              <button
+                v-if="orders.length > 1"
+                type="button"
+                class="flex w-full items-center justify-center gap-2 rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+                @click="backToList"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5" />
+                  <path d="M11 18l-6-6 6-6" />
+                </svg>
+                Back to orders
+              </button>
+              <button
+                type="button"
+                class="w-full rounded-xl border border-ink-600 px-5 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-ink-800"
+                @click="trackAnother"
+              >
+                Track another order
+              </button>
+            </div>
           </template>
 
           <template v-else-if="orders.length > 0">
