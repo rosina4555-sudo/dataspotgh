@@ -4,13 +4,14 @@ import { whatsappUrl } from '@/lib/whatsapp'
 
 const props = defineProps({
   phone: { type: String, default: '' },
+  url: { type: String, default: '' },
   message: { type: String, default: 'Hello DataSpot GH, I need help with my order.' },
   label: { type: String, default: 'Chat with us' },
   hint: { type: String, default: 'We reply fast on WhatsApp' },
   positionClass: { type: String, default: 'right-4 bottom-5 sm:right-6 sm:bottom-6' },
 })
 
-const href = computed(() => whatsappUrl(props.phone, props.message))
+const href = computed(() => props.url || whatsappUrl(props.phone, props.message))
 </script>
 
 <template>

@@ -1,3 +1,5 @@
+export const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029Vb7EvWxB4hdjwgLNO3I'
+
 import { normalizePhone } from '@/lib/orders'
 
 // Turn a local or international phone number into a wa.me number.

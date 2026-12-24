@@ -1,9 +1,9 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
-import { fetchSupportPhone } from '@/lib/contact'
+import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
 import { clearSession, getSession, session } from '@/lib/auth'
 
 const route = useRoute()
@@ -24,11 +24,6 @@ const initials = computed(() => {
 })
 
 const isAgent = computed(() => user.value.role === 'agent')
-const supportPhone = ref('')
-
-onMounted(async () => {
-  supportPhone.value = await fetchSupportPhone()
-})
 
 const agentNav = [
   {
@@ -296,10 +291,9 @@ function signOut() {
     </nav>
 
     <WhatsAppButton
-      :phone="supportPhone"
-      message="Hello DataSpot GH, I need help with my account or order."
-      label="Need help?"
-      hint="Chat with support"
+      :url="WHATSAPP_CHANNEL_URL"
+      label="WhatsApp channel"
+      hint="Updates and offers"
       position-class="right-4 bottom-24 lg:right-6 lg:bottom-6"
     />
 
