@@ -10,6 +10,7 @@ import { formatPhone, isValidPhone, limitPhone, normalizePhone, phoneErrorMessag
 import { copyText, shareFeedback, shareLink } from '@/lib/share'
 import { ui } from '@/lib/ui'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
+import DeliveryStatsBanner from '@/components/DeliveryStatsBanner.vue'
 
 const route = useRoute()
 const storeSlug = computed(() => String(route.params.slug ?? ''))
@@ -677,6 +678,8 @@ onUnmounted(() => {
       <p v-if="store.description" class="mt-2 text-sm text-mist-300">{{ store.description }}</p>
       <p class="mt-2 text-sm text-mist-400">Sold by {{ store.agentName }} · Guest checkout · Mobile Money</p>
     </div>
+
+    <DeliveryStatsBanner />
 
     <div v-if="loading" class="animate-pulse space-y-6" role="status" aria-label="Loading bundles">
       <div class="grid grid-cols-4 gap-2 sm:gap-3">
