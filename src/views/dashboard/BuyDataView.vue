@@ -4,7 +4,6 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
-import { PAYSTACK_FEE_PERCENT, paymentTotals } from '@/lib/fees'
 import { formatPhone, isValidPhone, limitPhone, normalizePhone, phoneErrorMessage } from '@/lib/orders'
 import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderDisplayInfo } from '@/lib/account'
 import { networks as networkConfigs } from '@/data/bundles'
@@ -571,17 +570,11 @@ onUnmounted(() => {
                 <span class="mt-0.5 block text-xs text-mist-400">Balance {{ formatCedis(wallet.balance_pesewas / 100) }}</span>
               </button>
             </div>
-            <p v-if="paymentMethod === 'momo' && afaOffer?.price" class="mt-2 text-xs text-mist-400">
-              Includes Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%):
-              <span class="num">{{ formatCedis(paymentTotals(afaOffer.price).fee) }}</span>.
-              Total to pay:
-              <span class="num font-semibold text-sun-300">{{ formatCedis(paymentTotals(afaOffer.price).total) }}</span>.
-            </p>
           </div>
           <p v-if="afaError" class="mt-4 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">{{ afaError }}</p>
           <div class="mt-5">
             <button type="submit" :disabled="submitting" class="inline-flex items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60">
-              {{ submitting ? 'Placing order…' : paymentMethod === 'wallet' ? `Pay ${formatCedis(afaOffer?.price ?? 0)} from wallet` : `Pay ${formatCedis(paymentTotals(afaOffer?.price ?? 0).total)} with MoMo` }}
+              {{ submitting ? 'Placing order…' : paymentMethod === 'wallet' ? `Pay ${formatCedis(afaOffer?.price ?? 0)} from wallet` : `Pay ${formatCedis(afaOffer?.price ?? 0)} with MoMo` }}
             </button>
           </div>
         </form>
@@ -735,12 +728,6 @@ onUnmounted(() => {
                 Top up wallet
               </RouterLink>
             </p>
-            <p v-if="paymentMethod === 'momo' && selectedBundle" class="mt-2 text-xs text-mist-400">
-              Includes Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%):
-              <span class="num">{{ formatCedis(paymentTotals(selectedBundle.price).fee) }}</span>.
-              Total to pay:
-              <span class="num font-semibold text-sun-300">{{ formatCedis(paymentTotals(selectedBundle.price).total) }}</span>.
-            </p>
           </div>
 
           <p
@@ -757,7 +744,7 @@ onUnmounted(() => {
               class="inline-flex items-center justify-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
               :disabled="submitting || (paymentMethod === 'wallet' && !canPayWithWallet)"
             >
-              {{ submitting ? 'Placing order…' : paymentMethod === 'wallet' ? `Pay ${formatCedis(selectedBundle.price)} from wallet` : `Pay ${formatCedis(paymentTotals(selectedBundle.price).total)} with MoMo` }}
+              {{ submitting ? 'Placing order…' : paymentMethod === 'wallet' ? `Pay ${formatCedis(selectedBundle.price)} from wallet` : `Pay ${formatCedis(selectedBundle.price)} with MoMo` }}
             </button>
             <button
               type="button"
@@ -918,13 +905,9 @@ onUnmounted(() => {
               <dt class="text-mist-400">Bundle price</dt>
               <dd class="num text-right font-medium text-mist-100">{{ formatCedis(checkout.order.amount) }}</dd>
             </div>
-            <div v-if="checkout.order.paymentMethod !== 'wallet'" class="flex justify-between gap-4">
-              <dt class="text-mist-400">Paystack fee ({{ PAYSTACK_FEE_PERCENT }}%)</dt>
-              <dd class="num text-right font-medium text-mist-100">{{ formatCedis(paymentTotals(checkout.order.amount).fee) }}</dd>
-            </div>
             <div class="flex justify-between gap-4 border-t border-ink-700 pt-3 text-base">
               <dt class="font-medium text-mist-200">Total</dt>
-              <dd class="num text-right font-display font-bold text-sun-400">{{ formatCedis(paymentTotals(checkout.order.amount, checkout.order.paymentMethod).total) }}</dd>
+              <dd class="num text-right font-display font-bold text-sun-400">{{ formatCedis(checkout.order.amount) }}</dd>
             </div>
           </dl>
 
