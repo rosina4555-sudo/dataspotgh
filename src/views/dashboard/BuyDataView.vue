@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
 import { formatPhone, isValidPhone, normalizePhone } from '@/lib/orders'
-import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderStatusInfo } from '@/lib/account'
+import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderDisplayInfo } from '@/lib/account'
 import { networks as networkConfigs } from '@/data/bundles'
 import { openPaystackPopup } from '@/lib/paystack'
 
@@ -883,8 +883,8 @@ onUnmounted(() => {
             <span class="num inline-flex rounded-lg border border-ink-600 bg-ink-950 px-3 py-1.5 font-display text-lg font-bold tracking-wide text-sun-400">
               {{ checkout.order.ref }}
             </span>
-            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="orderStatusInfo(checkout.order.status).pillClass">
-              {{ orderStatusInfo(checkout.order.status).label }}
+            <span class="rounded-full px-3 py-1 text-xs font-semibold" :class="orderDisplayInfo(checkout.order).pillClass">
+              {{ orderDisplayInfo(checkout.order).label }}
             </span>
           </div>
 

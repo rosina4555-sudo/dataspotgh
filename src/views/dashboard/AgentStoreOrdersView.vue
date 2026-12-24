@@ -5,7 +5,7 @@ import PaginationControls from '@/components/PaginationControls.vue'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
-import { formatDateTime, networkName, orderStatusInfo } from '@/lib/account'
+import { formatDateTime, networkName, orderDisplayInfo } from '@/lib/account'
 
 const router = useRouter()
 const loading = ref(true)
@@ -26,7 +26,13 @@ const FULFILMENT_LABELS = {
 
 function statusLabel(order) {
   if (order.status === 'delivered' || order.fulfilment_status === 'delivered') return 'Delivered'
-  if (order.status === 'failed' || order.fulfilment_status === 'failed') return 'Failed'
+  if (order.status === 'failed' || order.fulfilment_status === 'failed') {
+    return orderDisplayInfo({
+      status: 'failed',
+      failureStage: order.failure_stage,
+      fulfilmentStatus: order.fulfilment_status,
+    }).label
+  }
   return FULFILMENT_LABELS[order.fulfilment_status] ?? order.status
 }
 
@@ -126,9 +132,13 @@ onMounted(() => load(1))
                 {{ order.agent_profit !== null ? formatCedis(order.agent_profit) : '—' }}
               </td>
               <td class="px-4 py-3">
-                <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
+                <span
+                  class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold"
+                  :class="order.status === 'failed' || order.fulfilment_status === 'failed' ? orderDisplayInfo({ status: 'failed', failureStage: order.failure_stage, fulfilmentStatus: order.fulfilment_status }).pillClass : orderDisplayInfo(order.status).pillClass"
+                >
                   {{ statusLabel(order) }}
                 </span>
+                <p v-if="order.failure_reason" class="mt-1 max-w-[220px] text-xs text-red-300">{{ order.failure_reason }}</p>
                 <p v-if="order.customer_refund_state === 'refunded'" class="mt-1 text-xs text-mist-400">Refunded</p>
               </td>
               <td class="px-4 py-3 text-xs text-mist-400">{{ formatDateTime(order.created_at) }}</td>

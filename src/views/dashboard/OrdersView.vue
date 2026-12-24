@@ -10,7 +10,7 @@ import {
   ORDER_FILTERS,
   formatDateTime,
   networkName,
-  orderStatusInfo,
+  orderDisplayInfo,
 } from '@/lib/account'
 
 const router = useRouter()
@@ -138,8 +138,8 @@ onMounted(() => load('all', 1))
               <p class="font-display text-lg font-bold text-mist-50">
                 {{ networkName(order.network) }} {{ order.bundleSize }}
               </p>
-              <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
-                {{ orderStatusInfo(order.status).label }}
+              <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderDisplayInfo(order).pillClass">
+                {{ orderDisplayInfo(order).label }}
               </span>
             </div>
             <p class="num mt-1 text-sm font-semibold text-sun-400">{{ order.ref }}</p>
@@ -166,6 +166,9 @@ onMounted(() => load('all', 1))
           </div>
         </dl>
 
+        <p v-if="order.failureReason" class="mt-3 text-xs text-red-300">
+          {{ order.failureReason }}
+        </p>
         <p v-if="order.refundState === 'refunded'" class="mt-3 text-xs text-mint-400">
           Refunded to your wallet.
         </p>

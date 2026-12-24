@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
 import ProfileView from '@/views/dashboard/ProfileView.vue'
-import { formatDateTime, orderStatusInfo } from '@/lib/account'
+import { formatDateTime, orderDisplayInfo } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
 
@@ -1411,10 +1411,13 @@ onMounted(load)
                     </td>
                     <td class="num px-4 py-3 text-mist-100">GHS {{ ghs(order.amountPesewas) }}</td>
                     <td class="px-4 py-3">
-                      <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderStatusInfo(order.status).pillClass">
-                        {{ orderStatusInfo(order.status).label }}
+                      <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="orderDisplayInfo(order).pillClass">
+                        {{ orderDisplayInfo(order).label }}
                       </span>
                       <p v-if="order.providerStatus" class="mt-1 text-[11px] text-mist-400">{{ order.providerStatus }}</p>
+                      <p v-if="order.providerError" class="mt-1 max-w-[220px] text-[11px] text-red-300" :title="order.providerErrorRaw || order.providerError">
+                        {{ order.providerError }}
+                      </p>
                     </td>
                     <td class="num px-4 py-3 text-xs text-mist-300">{{ order.providerReference || '—' }}</td>
                   </tr>
@@ -1486,11 +1489,18 @@ onMounted(load)
                         Profit GHS {{ ghs(order.agent_profit_pesewas) }} · Base GHS {{ ghs(order.base_price_pesewas) }}
                       </p>
                     </td>
-                    <td class="px-4 py-3 font-semibold capitalize" :class="statusClass(order.status)">{{ order.status }}</td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                        :class="orderDisplayInfo({ status: order.status, failureStage: order.failure_stage, fulfilmentStatus: order.fulfilment_status }).pillClass"
+                      >
+                        {{ orderDisplayInfo({ status: order.status, failureStage: order.failure_stage, fulfilmentStatus: order.fulfilment_status }).label }}
+                      </span>
+                    </td>
                     <td class="px-4 py-3 text-mist-300">
                       {{ order.fulfilment_status }} ({{ order.fulfilment_attempts }})
-                      <p v-if="order.fulfilment_last_error" class="max-w-[220px] truncate text-xs text-red-300" :title="order.fulfilment_last_error">
-                        {{ order.fulfilment_last_error }}
+                      <p v-if="order.failure_reason || order.fulfilment_last_error" class="max-w-[240px] truncate text-xs text-red-300" :title="order.fulfilment_last_error">
+                        {{ order.failure_reason || order.fulfilment_last_error }}
                       </p>
                     </td>
                     <td class="px-4 py-3 text-xs text-mist-300">

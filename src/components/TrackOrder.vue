@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { networks } from '@/data/bundles'
 import { formatCedis } from '@/lib/format'
+import { orderDisplayInfo } from '@/lib/account'
 import {
   formatDate,
   formatPhone,
@@ -23,32 +24,88 @@ const inputEl = ref(null)
 const closeEl = ref(null)
 
 const status = computed(() =>
-  result.value ? statusInfo(result.value.status) : statusInfo('pending'),
+  result.value ? orderDisplayInfo(result.value) : statusInfo('pending'),
 )
 
 const steps = computed(() => {
   if (!result.value) return []
   const order = result.value
   const paid =
-    Boolean(order.paidAt) || ['paid', 'processing', 'delivered'].includes(order.status)
+    Boolean(order.paidAt) ||
+    ['paid', 'processing', 'delivered'].includes(order.status) ||
+    order.failureStage === 'fulfilment'
   const delivered = order.status === 'delivered'
   const failed = ['failed', 'cancelled'].includes(order.status)
-  const paidDetail = paid
-    ? 'Mobile Money approved'
-    : failed
-      ? 'Payment did not go through'
-      : 'Waiting for Mobile Money approval'
-  return [
+  const paymentFailed = failed && !paid
+  const deliveryFailed = order.status === 'failed' && paid
+  const isAfa = order.service === 'afa' || order.network === 'afa'
+  const approvedDetail = order.paymentMethod === 'wallet' ? 'Wallet payment approved' : 'Mobile Money approved'
+  const list = [
     { title: 'Order placed', detail: formatDate(order.createdAt), state: 'done' },
-    { title: 'Payment confirmed', detail: paidDetail, state: paid ? 'done' : 'current' },
     {
-      title: 'Data delivered',
-      detail: delivered
-        ? `Delivered to ${formatPhone(order.phone)}`
-        : `On its way to ${formatPhone(order.phone)}`,
-      state: delivered ? 'done' : 'upcoming',
+      title: 'Payment confirmed',
+      detail: paid
+        ? approvedDetail
+        : paymentFailed
+          ? 'Payment did not go through'
+          : 'Waiting for Mobile Money approval',
+      state: paid ? 'done' : paymentFailed ? 'failed' : 'current',
     },
   ]
+
+  if (deliveryFailed) {
+    list.push({
+      title: isAfa ? 'AFA registration failed' : 'Delivery failed',
+      detail:
+        order.failureReason ||
+        (isAfa
+          ? 'The AFA registration could not be completed.'
+          : 'The data bundle could not be delivered.'),
+      state: 'failed',
+    })
+    if (order.refundState === 'refunded') {
+      list.push({
+        title: 'Refunded',
+        detail:
+          order.paymentMethod === 'wallet'
+            ? 'Refunded to your wallet.'
+            : 'Refunded to your Mobile Money number.',
+        state: 'done',
+      })
+    } else if (order.refundState === 'pending') {
+      list.push({
+        title: 'Refund',
+        detail: 'Your refund is being processed. You will get your money back.',
+        state: 'current',
+      })
+    } else if (order.refundState === 'manual') {
+      list.push({
+        title: 'Refund',
+        detail: 'Refund needs review. Contact support with your order reference.',
+        state: 'current',
+      })
+    }
+  } else if (order.status === 'cancelled') {
+    list.push({
+      title: 'Order cancelled',
+      detail: 'This order was cancelled.',
+      state: 'failed',
+    })
+  } else {
+    list.push({
+      title: isAfa ? 'AFA registration' : 'Data delivered',
+      detail: delivered
+        ? isAfa
+          ? 'Your AFA registration is complete.'
+          : `Delivered to ${formatPhone(order.phone)}`
+        : isAfa
+          ? 'Your registration is being processed.'
+          : `On its way to ${formatPhone(order.phone)}`,
+      state: delivered ? 'done' : 'upcoming',
+    })
+  }
+
+  return list
 })
 
 const placeholder = computed(() =>
@@ -259,7 +316,11 @@ onBeforeUnmount(() => {
                     :class="
                       step.state === 'upcoming'
                         ? 'border border-ink-600 text-mist-500'
-                        : 'bg-sun-400 text-ink-950'
+                        : step.state === 'failed'
+                          ? 'bg-red-400/20 text-red-300 ring-1 ring-red-400/50'
+                          : step.state === 'current'
+                            ? 'bg-sun-400/20 text-sun-300 ring-1 ring-sun-400/50'
+                            : 'bg-sun-400 text-ink-950'
                     "
                   >
                     <svg
@@ -275,16 +336,40 @@ onBeforeUnmount(() => {
                     >
                       <path d="M5 12.5l4.5 4.5L19 7.5" />
                     </svg>
+                    <svg
+                      v-else-if="step.state === 'failed'"
+                      viewBox="0 0 24 24"
+                      class="size-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M7 7l10 10M17 7L7 17" />
+                    </svg>
                     <template v-else>{{ index + 1 }}</template>
                   </span>
                   <div>
                     <p
                       class="text-sm font-semibold"
-                      :class="step.state === 'upcoming' ? 'text-mist-500' : 'text-mist-100'"
+                      :class="
+                        step.state === 'upcoming'
+                          ? 'text-mist-500'
+                          : step.state === 'failed'
+                            ? 'text-red-200'
+                            : 'text-mist-100'
+                      "
                     >
                       {{ step.title }}
                     </p>
-                    <p class="mt-0.5 text-sm text-mist-400">{{ step.detail }}</p>
+                    <p
+                      class="mt-0.5 text-sm"
+                      :class="step.state === 'failed' ? 'text-red-300' : 'text-mist-400'"
+                    >
+                      {{ step.detail }}
+                    </p>
                   </div>
                 </li>
               </ol>
