@@ -8,8 +8,11 @@ import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
 
 const route = useRoute()
+const initialStorePath = window.location.pathname.startsWith('/store/')
 const appLayout = computed(() => Boolean(route.meta.appLayout))
-const bareLayout = computed(() => Boolean(route.meta.bareLayout))
+const bareLayout = computed(
+  () => Boolean(route.meta.bareLayout) || route.path.startsWith('/store/') || initialStorePath,
+)
 </script>
 
 <template>
