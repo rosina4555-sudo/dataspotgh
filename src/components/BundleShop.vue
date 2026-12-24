@@ -511,11 +511,12 @@ onUnmounted(() => {
       <article
         v-for="bundle in row"
         :key="bundle.id"
-        class="flex flex-col rounded-2xl p-5 shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:p-6"
+        class="flex cursor-pointer flex-col rounded-2xl p-5 shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:p-6"
         :class="[
           activeNetwork.cardClass,
           selectedId === bundle.id ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950' : '',
         ]"
+        @click="toggleBundle(bundle)"
       >
         <div class="flex items-start justify-between gap-3">
           <span
@@ -530,7 +531,7 @@ onUnmounted(() => {
             :class="activeNetwork.btnClass"
             :aria-expanded="selectedId === bundle.id"
             :aria-label="`Buy ${bundle.size} ${activeNetwork.name} bundle`"
-            @click="toggleBundle(bundle)"
+            @click.stop="toggleBundle(bundle)"
           >
             <svg
               viewBox="0 0 24 24"
