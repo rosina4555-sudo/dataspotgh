@@ -141,7 +141,7 @@ const memberPerks = [
     </section>
 
     <section class="border-t border-ink-800/70">
-      <div class="page-wrap pt-5 pb-4 sm:pt-6 sm:pb-6">
+      <div class="page-wrap pt-5 pb-2 sm:pt-6 sm:pb-3">
         <div class="rounded-2xl border border-ink-700 bg-ink-900/50 px-4 py-4 sm:px-6 sm:py-5">
           <p class="flex items-center justify-center gap-2 text-[11px] font-semibold tracking-widest text-mist-400 uppercase">
             <span class="live-dot size-2 rounded-full bg-mint-400" aria-hidden="true"></span>
@@ -277,7 +277,7 @@ const memberPerks = [
       </div>
     </section>
 
-    <section id="bundles" class="scroll-mt-24 pt-5 pb-14 sm:pt-7 sm:pb-20">
+    <section id="bundles" class="scroll-mt-24 pt-2 pb-14 sm:pt-3 sm:pb-20">
       <div class="page-wrap">
         <BundleShop />
       </div>
