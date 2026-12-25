@@ -20,7 +20,7 @@ const href = computed(() => props.url || whatsappUrl(props.phone, props.message)
     :href="href"
     target="_blank"
     rel="noopener noreferrer"
-    :class="[positionClass, 'group fixed z-40 inline-flex items-center rounded-full']"
+    :class="[positionClass, 'wa-keep-white group fixed z-40 inline-flex items-center rounded-full']"
     :aria-label="label"
   >
     <span class="wa-halo pointer-events-none absolute inset-0 rounded-full bg-[#25D366]" aria-hidden="true"></span>

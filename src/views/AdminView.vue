@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
 import ProfileView from '@/views/dashboard/ProfileView.vue'
 import { formatDateTime, orderDisplayInfo } from '@/lib/account'
@@ -840,18 +841,21 @@ onMounted(load)
         <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home">
           <BrandLogo />
         </RouterLink>
-        <button
-          type="button"
-          class="grid size-10 place-items-center rounded-xl bg-sun-400 text-ink-950 transition-colors duration-150 hover:bg-sun-300"
-          aria-controls="admin-sidebar"
-          :aria-expanded="mobileMenuOpen"
-          aria-label="Open admin menu"
-          @click="mobileMenuOpen = true"
-        >
-          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
+        <div class="flex items-center gap-2.5">
+          <ThemeToggle />
+          <button
+            type="button"
+            class="grid size-10 place-items-center rounded-xl bg-sun-400 text-ink-950 transition-colors duration-150 hover:bg-sun-300"
+            aria-controls="admin-sidebar"
+            :aria-expanded="mobileMenuOpen"
+            aria-label="Open admin menu"
+            @click="mobileMenuOpen = true"
+          >
+            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -860,9 +864,12 @@ onMounted(load)
         class="sticky top-7 hidden max-h-[calc(100vh-3.5rem)] flex-col overflow-y-auto rounded-[28px] border border-dash-700/70 bg-dash-900 p-4 lg:flex"
         aria-label="Admin navigation"
       >
-        <RouterLink to="/admin" class="flex items-center gap-2 px-1.5 py-1" aria-label="Admin console home">
-          <BrandLogo />
-        </RouterLink>
+        <div class="flex items-center justify-between gap-2 px-1.5 py-1">
+          <RouterLink to="/admin" class="flex items-center gap-2" aria-label="Admin console home">
+            <BrandLogo />
+          </RouterLink>
+          <ThemeToggle />
+        </div>
 
         <div class="mt-4 flex items-center gap-3 rounded-2xl border border-dash-700/70 bg-dash-850/70 p-3">
           <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-aqua-500/20 font-display text-sm font-bold text-aqua-200">
@@ -1275,7 +1282,7 @@ onMounted(load)
                         type="number"
                         min="1"
                         step="0.01"
-                        class="w-24 rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-sm text-mist-50"
+                        class="w-24 rounded-lg border border-dash-700 bg-dash-850 px-2.5 py-1.5 text-sm text-mist-50"
                         :aria-label="`Main retail price for ${bundle.id}`"
                       />
                     </td>
@@ -1285,7 +1292,7 @@ onMounted(load)
                         type="number"
                         min="1"
                         step="0.01"
-                        class="w-24 rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-sm text-mist-50"
+                        class="w-24 rounded-lg border border-dash-700 bg-dash-850 px-2.5 py-1.5 text-sm text-mist-50"
                         :aria-label="`Agent base price for ${bundle.id}`"
                       />
                     </td>
@@ -1298,7 +1305,7 @@ onMounted(load)
                     <td class="px-4 py-3">
                       <select
                         v-model="mapEdits[bundle.id]"
-                        class="max-w-[210px] rounded-lg border border-dash-700 bg-[#0b1a30] px-2.5 py-1.5 text-xs text-mist-100"
+                        class="max-w-[210px] rounded-lg border border-dash-700 bg-dash-850 px-2.5 py-1.5 text-xs text-mist-100"
                         :aria-label="`Provider package for ${bundle.id}`"
                       >
                         <option value="">Unmapped</option>
@@ -2198,7 +2205,7 @@ onMounted(load)
     <Teleport to="body">
       <Transition name="drawer">
         <div v-if="mobileMenuOpen" class="fixed inset-0 z-50 lg:hidden">
-          <div class="absolute inset-0 bg-dash-950/70 backdrop-blur-sm" @click="mobileMenuOpen = false"></div>
+          <div class="absolute inset-0 bg-[#0b1a30]/70 backdrop-blur-sm" @click="mobileMenuOpen = false"></div>
           <aside
             id="admin-sidebar"
             class="absolute top-0 right-0 flex h-full w-[300px] max-w-[86vw] flex-col border-l border-dash-700/70 bg-dash-900 shadow-2xl"
@@ -2290,7 +2297,7 @@ onMounted(load)
     <Teleport to="body">
       <div
         v-if="editingUser"
-        class="fixed inset-0 z-50 grid place-items-center bg-dash-950/80 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-50 grid place-items-center bg-[#0b1a30]/80 p-4 backdrop-blur-sm"
         @click.self="closeEditUser"
       >
         <div
@@ -2383,7 +2390,7 @@ onMounted(load)
     <Teleport to="body">
       <div
         v-if="walletModal"
-        class="fixed inset-0 z-50 grid place-items-center bg-dash-950/80 p-4 backdrop-blur-sm"
+        class="fixed inset-0 z-50 grid place-items-center bg-[#0b1a30]/80 p-4 backdrop-blur-sm"
         @click.self="closeWalletModal"
       >
         <div

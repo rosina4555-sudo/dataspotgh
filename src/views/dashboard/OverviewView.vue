@@ -61,11 +61,11 @@ const afaOrdersRoute = computed(() =>
 )
 
 const networkTiles = [
-  { id: 'mtn', label: 'MTN', logo: 'mtn', tile: 'border-[#4a3c14] bg-[#2a230f] hover:border-sun-400/70' },
-  { id: 'airtel', label: 'AirtelTigo', logo: 'airtel', tile: 'border-[#1d3f66] bg-[#12263f] hover:border-aqua-400/70' },
-  { id: 'telecel', label: 'Telecel', logo: 'telecel', tile: 'border-[#4a2230] bg-[#2a1520] hover:border-red-400/70' },
-  { id: 'mashup', label: 'MashUp', logo: 'mashup', tile: 'border-[#3d3d4a] bg-[#1b1c26] hover:border-sun-400/70' },
-  { id: 'afa', label: 'AFA', logo: 'afa', tile: 'border-[#1d3f66] bg-[#12263f] hover:border-sun-400/70' },
+  { id: 'mtn', label: 'MTN', logo: 'mtn', tile: 'net-tile-mtn hover:border-sun-400/70' },
+  { id: 'airtel', label: 'AirtelTigo', logo: 'airtel', tile: 'net-tile-airtel hover:border-aqua-400/70' },
+  { id: 'telecel', label: 'Telecel', logo: 'telecel', tile: 'net-tile-telecel hover:border-red-400/70' },
+  { id: 'mashup', label: 'MashUp', logo: 'mashup', tile: 'net-tile-mashup hover:border-sun-400/70' },
+  { id: 'afa', label: 'AFA', logo: 'afa', tile: 'net-tile-afa hover:border-sun-400/70' },
 ]
 
 const visibleNetworkTiles = computed(() =>
@@ -102,7 +102,7 @@ const quickActions = [
   {
     label: 'Top up',
     name: 'dashboard-wallet',
-    tile: 'bg-aqua-500 text-white',
+    tile: 'bg-aqua-500 text-[#fff]',
     paths: ['M3 7h18v12H3z', 'M3 10.5h18', 'M16 14.5h2.5'],
   },
   {
@@ -190,7 +190,7 @@ onMounted(load)
     </div>
 
     <div v-else-if="overview" class="space-y-5">
-      <section class="dash-card border-aqua-500/30 bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6">
+      <section class="hero-panel dash-card border-aqua-500/30 bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6">
         <div class="pointer-events-none absolute -top-20 -right-12 size-56 rounded-full bg-aqua-500/20 blur-3xl" aria-hidden="true"></div>
         <div class="relative">
           <div class="flex items-start justify-between gap-3">
@@ -218,7 +218,7 @@ onMounted(load)
           <div class="mt-4 flex flex-wrap gap-2.5">
             <RouterLink
               :to="{ name: 'dashboard-wallet' }"
-              class="inline-flex items-center gap-2 rounded-xl bg-grass-500 px-4 py-2.5 text-sm font-bold text-white transition-colors duration-150 hover:bg-grass-400"
+              class="inline-flex items-center gap-2 rounded-xl bg-grass-500 px-4 py-2.5 text-sm font-bold text-[#fff] transition-colors duration-150 hover:bg-grass-400"
             >
               <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7h18v12H3z" />
@@ -318,7 +318,7 @@ onMounted(load)
 
       <section
         v-if="userRole === 'user'"
-        class="dash-card dash-card-bar border-sun-400/30 bg-linear-to-br from-[#2a230f] via-dash-900 to-dash-900 p-5 sm:p-6"
+        class="hero-panel hero-panel-gold dash-card dash-card-bar border-sun-400/30 bg-linear-to-br from-[#2a230f] via-dash-900 to-dash-900 p-5 sm:p-6"
       >
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div class="min-w-0">
@@ -344,7 +344,7 @@ onMounted(load)
 
       <section
         v-if="userRole === 'agent' && agentStoreChecked && !agentStore"
-        class="dash-card dash-card-bar border-aqua-500/30 bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6"
+        class="hero-panel dash-card dash-card-bar border-aqua-500/30 bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6"
       >
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div class="min-w-0">
@@ -381,7 +381,7 @@ onMounted(load)
             <span v-if="network.logo === 'mtn'" class="grid size-11 place-items-center rounded-xl bg-[#ffcb05] text-ink-950 sm:size-12">
               <span class="rounded-full border-2 border-ink-950 px-1.5 py-0.5 text-[8px] leading-none font-black tracking-tight">MTN</span>
             </span>
-            <span v-else-if="network.logo === 'airtel'" class="grid size-11 place-items-center rounded-full bg-[#1e88e5] text-white sm:size-12" aria-hidden="true">
+            <span v-else-if="network.logo === 'airtel'" class="grid size-11 place-items-center rounded-full bg-[#1e88e5] text-[#fff] sm:size-12" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="size-8" fill="none">
                 <circle cx="8.5" cy="10" r="1.6" fill="currentColor" />
                 <circle cx="15.5" cy="10" r="1.6" fill="currentColor" />
@@ -389,12 +389,12 @@ onMounted(load)
               </svg>
             </span>
             <span v-else-if="network.logo === 'telecel'" class="grid size-11 place-items-center rounded-xl bg-white sm:size-12" aria-hidden="true">
-              <span class="grid size-8 place-items-center rounded-full bg-[#e11d2e] pb-0.5 font-display text-xl leading-none font-black text-white">t</span>
+              <span class="grid size-8 place-items-center rounded-full bg-[#e11d2e] pb-0.5 font-display text-xl leading-none font-black text-[#fff]">t</span>
             </span>
             <span v-else-if="network.logo === 'afa'" class="grid size-11 place-items-center rounded-xl bg-sun-400 text-ink-950 sm:size-12" aria-hidden="true">
               <span class="rounded-full border-2 border-ink-950 px-1.5 py-0.5 text-[8px] leading-none font-black tracking-tight">AFA</span>
             </span>
-            <span v-else class="grid size-11 place-items-center rounded-xl bg-black text-sun-400 ring-1 ring-white/10 sm:size-12" aria-hidden="true">
+            <span v-else class="grid size-11 place-items-center rounded-xl bg-black text-[#ffd12e] ring-1 ring-white/10 sm:size-12" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M13 2 4 14h6l-1 8 9-12h-6z" />
               </svg>
@@ -416,7 +416,7 @@ onMounted(load)
             </span>
             <p class="mt-2.5 text-xs font-medium text-mist-300">Balance</p>
             <p class="num mt-1 font-display text-lg font-bold text-white">{{ formatCedis(overview.wallet.balance_pesewas / 100) }}</p>
-            <span class="mt-2 inline-flex items-center rounded-full bg-aqua-500 px-3 py-1 text-[11px] font-semibold text-white transition-colors duration-150 group-hover:bg-aqua-600">
+            <span class="mt-2 inline-flex items-center rounded-full bg-aqua-500 px-3 py-1 text-[11px] font-semibold text-[#fff] transition-colors duration-150 group-hover:bg-aqua-600">
               + Top up
             </span>
           </RouterLink>
@@ -482,7 +482,7 @@ onMounted(load)
               <span class="absolute top-7 left-6 size-2 rounded-full bg-[#b5813a]/70"></span>
               <span class="absolute top-10 right-8 size-1.5 rounded-full bg-[#4b6a8f]"></span>
               <span class="absolute bottom-8 left-12 size-1 rounded-full bg-[#b5813a]/50"></span>
-              <span class="grid size-20 place-items-center rounded-full bg-[#5a4520]/50 text-sun-400 ring-1 ring-sun-400/20">
+              <span class="grid size-20 place-items-center rounded-full empty-orbit-icon text-sun-400 ring-1 ring-sun-400/20">
                 <svg viewBox="0 0 24 24" class="size-9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 3 4 7.5v9L12 21l8-4.5v-9z" />
                   <path d="M4 7.5 12 12l8-4.5" />

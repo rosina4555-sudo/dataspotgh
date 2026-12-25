@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
 import { clearSession, getSession, session } from '@/lib/auth'
@@ -127,6 +128,7 @@ function signOut() {
           <BrandLogo />
         </RouterLink>
         <div class="flex items-center gap-2.5">
+          <ThemeToggle />
           <RouterLink
             :to="{ name: 'dashboard-wallet' }"
             class="grid size-10 place-items-center rounded-xl bg-dash-800/70 text-mist-200 transition-colors duration-150 hover:bg-dash-800 hover:text-white"
@@ -159,9 +161,12 @@ function signOut() {
         class="sticky top-7 hidden max-h-[calc(100vh-3.5rem)] flex-col overflow-y-auto rounded-[28px] border border-dash-700/70 bg-dash-900 p-4 lg:flex"
         aria-label="Dashboard navigation"
       >
-        <RouterLink to="/" class="flex items-center gap-2 px-1.5 py-1" aria-label="DataSpot GH home">
-          <BrandLogo />
-        </RouterLink>
+        <div class="flex items-center justify-between gap-2 px-1.5 py-1">
+          <RouterLink to="/" class="flex items-center gap-2" aria-label="DataSpot GH home">
+            <BrandLogo />
+          </RouterLink>
+          <ThemeToggle />
+        </div>
 
         <RouterLink
           :to="{ name: 'dashboard-profile' }"
@@ -300,7 +305,7 @@ function signOut() {
     <Teleport to="body">
       <Transition name="drawer">
         <div v-if="drawerOpen" class="fixed inset-0 z-50 lg:hidden">
-          <div class="absolute inset-0 bg-dash-950/70 backdrop-blur-sm" @click="drawerOpen = false"></div>
+          <div class="absolute inset-0 bg-[#0b1a30]/70 backdrop-blur-sm" @click="drawerOpen = false"></div>
           <aside
             id="dashboard-sidebar"
             class="absolute top-0 right-0 flex h-full w-[300px] max-w-[86vw] flex-col border-l border-dash-700/70 bg-dash-900 shadow-2xl"

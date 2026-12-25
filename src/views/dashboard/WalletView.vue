@@ -340,7 +340,7 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-      <section class="dash-card dash-card-bar bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6">
+      <section class="hero-panel dash-card dash-card-bar bg-linear-to-br from-[#17375f] via-[#12294a] to-[#0e2038] p-5 sm:p-6">
         <p class="text-xs font-semibold tracking-wider text-mist-400 uppercase">Wallet balance</p>
         <p class="num mt-2 font-display text-4xl font-bold text-mist-50">
           {{ formatCedis(wallet.balance_pesewas / 100) }}

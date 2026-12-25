@@ -14,6 +14,11 @@ function readTheme() {
 
 export const theme = ref(readTheme())
 
+function applyTheme() {
+  document.body?.classList.toggle('theme-light', theme.value === 'light')
+  document.documentElement.dataset.theme = theme.value
+}
+
 export function setTheme(value) {
   theme.value = value === 'light' ? 'light' : 'dark'
   try {
@@ -21,8 +26,11 @@ export function setTheme(value) {
   } catch {
     // Ignore storage errors.
   }
+  applyTheme()
 }
 
 export function toggleTheme() {
   setTheme(theme.value === 'light' ? 'dark' : 'light')
 }
+
+applyTheme()

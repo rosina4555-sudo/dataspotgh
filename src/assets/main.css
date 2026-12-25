@@ -192,6 +192,108 @@
   --color-mist-300: #4a5b76;
   --color-mist-400: #5d6e8a;
   --color-mist-500: #7888a3;
+
+  --color-dash-950: #f4f7fb;
+  --color-dash-900: #ffffff;
+  --color-dash-850: #f7f9fc;
+  --color-dash-800: #eef2f8;
+  --color-dash-700: #d6dfec;
+  --color-dash-600: #bac8dc;
+}
+
+.theme-light .text-white {
+  color: #0f172a;
+}
+
+.theme-light .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+.theme-light .bg-white\/10,
+.theme-light .bg-white\/15 {
+  background-color: rgb(16 24 40 / 0.06);
+}
+
+.theme-light .hover\:bg-white\/15:hover {
+  background-color: rgb(16 24 40 / 0.1);
+}
+
+.theme-light .ring-white\/10,
+.theme-light .ring-white\/15 {
+  --tw-ring-color: rgb(16 24 40 / 0.12);
+}
+
+.theme-light .border-white\/10 {
+  border-color: rgb(16 24 40 / 0.12);
+}
+
+.theme-light .wa-keep-white,
+.theme-light .wa-keep-white * {
+  color: #fff !important;
+}
+
+.theme-light .dash-shell .field,
+.theme-light .dash-scope .field {
+  border-color: var(--color-dash-600);
+  background-color: #ffffff;
+}
+
+.theme-light .hero-panel {
+  background-image: linear-gradient(to bottom right, #e8f3ff, #f7fbff, #ffffff);
+}
+
+.theme-light .hero-panel-gold {
+  background-image: linear-gradient(to bottom right, #fff6d8, #fffdf6, #ffffff);
+}
+
+.net-tile-mtn {
+  border-color: #4a3c14;
+  background-color: #2a230f;
+}
+
+.net-tile-airtel,
+.net-tile-afa {
+  border-color: #1d3f66;
+  background-color: #12263f;
+}
+
+.net-tile-telecel {
+  border-color: #4a2230;
+  background-color: #2a1520;
+}
+
+.net-tile-mashup {
+  border-color: #3d3d4a;
+  background-color: #1b1c26;
+}
+
+.theme-light .net-tile-mtn {
+  border-color: #ecd48b;
+  background-color: #fff7e0;
+}
+
+.theme-light .net-tile-airtel,
+.theme-light .net-tile-afa {
+  border-color: #b9d5f2;
+  background-color: #eef6ff;
+}
+
+.theme-light .net-tile-telecel {
+  border-color: #efc4cb;
+  background-color: #fff1f3;
+}
+
+.theme-light .net-tile-mashup {
+  border-color: #d1d5e0;
+  background-color: #f4f5f9;
+}
+
+.empty-orbit-icon {
+  background-color: rgb(90 69 32 / 0.5);
+}
+
+.theme-light .empty-orbit-icon {
+  background-color: #f5e7c4;
 }
 
 .theme-light .bg-ink-950 {
