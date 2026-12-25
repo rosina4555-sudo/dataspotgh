@@ -583,7 +583,10 @@ onUnmounted(() => {
           </select>
           <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
           <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" @input="afaForm.phone_number = limitPhone(afaForm.phone_number)" />
-          <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
+          <div class="date-field" :class="{ 'has-value': Boolean(afaForm.date_of_birth) }">
+            <span class="date-placeholder" aria-hidden="true">Date of birth</span>
+            <input v-model="afaForm.date_of_birth" type="date" class="field num" aria-label="Date of birth" />
+          </div>
           <input v-model="afaForm.location" type="text" placeholder="Location / Town" class="field" />
           <input v-model="afaForm.email" type="email" placeholder="Email (for payment receipt)" class="field" autocomplete="email" />
           <p v-if="afaError" class="text-sm text-red-300 sm:col-span-2" role="alert">{{ afaError }}</p>

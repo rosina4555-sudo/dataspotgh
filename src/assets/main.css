@@ -106,6 +106,34 @@
     box-shadow: 0 0 0 3px rgb(255 209 46 / 0.18);
   }
 
+
+  .date-field {
+    position: relative;
+  }
+
+  .date-field input[type="date"] {
+    color-scheme: dark;
+  }
+
+  .date-field .date-placeholder {
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    transform: translateY(-50%);
+    font-size: 1rem;
+    color: var(--color-mist-400);
+    pointer-events: none;
+  }
+
+  .date-field.has-value .date-placeholder,
+  .date-field:focus-within .date-placeholder {
+    display: none;
+  }
+
+  .date-field:not(.has-value):not(:focus-within) input::-webkit-datetime-edit {
+    color: transparent;
+  }
+
   .field-error {
     border-color: #ff7a7a;
   }

@@ -551,7 +551,10 @@ onUnmounted(() => {
             <input v-model="afaForm.full_name" type="text" placeholder="Full name (as on Ghana Card)" class="field sm:col-span-2" autocomplete="name" />
             <input v-model="afaForm.phone_number" type="tel" inputmode="tel" placeholder="Phone number (0XXXXXXXXX)" class="field num" autocomplete="tel" @input="afaForm.phone_number = limitPhone(afaForm.phone_number)" />
             <input v-model="afaForm.ghana_card_number" type="text" placeholder="Ghana Card number (GHA-XXXXXXXXX-X)" class="field" />
-            <input v-model="afaForm.date_of_birth" type="date" class="field" aria-label="Date of birth" />
+            <div class="date-field" :class="{ 'has-value': Boolean(afaForm.date_of_birth) }">
+            <span class="date-placeholder" aria-hidden="true">Date of birth</span>
+            <input v-model="afaForm.date_of_birth" type="date" class="field num" aria-label="Date of birth" />
+          </div>
             <select v-model="afaForm.region" class="field" aria-label="Region">
               <option value="" disabled>Select region</option>
               <option v-for="region in afaRegions" :key="region" :value="region">{{ region }}</option>
