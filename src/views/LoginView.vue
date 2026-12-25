@@ -6,8 +6,8 @@ import { saveSession } from '@/lib/auth'
 
 const route = useRoute()
 const router = useRouter()
-const form = reactive({ email: '', password: '' })
-const errors = reactive({ email: '', password: '' })
+const form = reactive({ identifier: '', password: '' })
+const errors = reactive({ identifier: '', password: '' })
 const showPassword = ref(false)
 const submitting = ref(false)
 const submitError = ref('')
@@ -15,10 +15,21 @@ const done = ref(false)
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+function normalizePhone(value) {
+  let digits = String(value).replace(/\D/g, '')
+  if (digits.startsWith('233') && digits.length === 12) digits = '0' + digits.slice(3)
+  return digits
+}
+
 function validate() {
-  errors.email = emailPattern.test(form.email.trim()) ? '' : 'Enter a valid email address.'
+  const value = form.identifier.trim()
+  if (value.includes('@')) {
+    errors.identifier = emailPattern.test(value) ? '' : 'Enter a valid email address.'
+  } else {
+    errors.identifier = /^0\d{9}$/.test(normalizePhone(value)) ? '' : 'Enter a valid phone number, for example 0241234567.'
+  }
   errors.password = form.password.length >= 6 ? '' : 'Use at least 6 characters.'
-  return !errors.email && !errors.password
+  return !errors.identifier && !errors.password
 }
 
 async function submit() {
@@ -28,7 +39,7 @@ async function submit() {
   submitError.value = ''
   try {
     const session = await api.login({
-      email: form.email.trim(),
+      email: form.identifier.trim(),
       password: form.password,
     })
     saveSession(session)
@@ -103,24 +114,24 @@ async function submit() {
 
             <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
               <div>
-                <label for="login-email" class="block text-sm font-medium text-mist-200">
-                  Email
+                <label for="login-identifier" class="block text-sm font-medium text-mist-200">
+                  Email or phone number
                 </label>
                 <input
-                  id="login-email"
-                  v-model="form.email"
-                  type="email"
-                  name="email"
-                  autocomplete="email"
-                  placeholder="you@example.com"
+                  id="login-identifier"
+                  v-model="form.identifier"
+                  type="text"
+                  name="identifier"
+                  autocomplete="username"
+                  placeholder="you@example.com or 0241234567"
                   class="field mt-1.5"
-                  :class="{ 'field-error': errors.email }"
-                  :aria-invalid="Boolean(errors.email)"
-                  aria-describedby="login-email-error"
-                  @input="errors.email = ''"
+                  :class="{ 'field-error': errors.identifier }"
+                  :aria-invalid="Boolean(errors.identifier)"
+                  aria-describedby="login-identifier-error"
+                  @input="errors.identifier = ''"
                 />
-                <p v-if="errors.email" id="login-email-error" class="mt-1.5 text-sm text-red-300">
-                  {{ errors.email }}
+                <p v-if="errors.identifier" id="login-identifier-error" class="mt-1.5 text-sm text-red-300">
+                  {{ errors.identifier }}
                 </p>
               </div>
 
