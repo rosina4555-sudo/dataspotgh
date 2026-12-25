@@ -10,8 +10,7 @@ const deliveryLoading = ref(true)
 const deliveryError = ref(false)
 let refreshTimer = null
 
-const recentDeliveries = computed(() => delivery.value?.recent ?? [])
-const averageMinutes = computed(() => delivery.value?.summary?.averageMinutes ?? null)
+const recentDeliveries = computed(() => (delivery.value?.recent ?? []).slice(0, 1))
 
 async function loadDelivery() {
   try {
@@ -44,19 +43,11 @@ function clockOf(iso) {
   return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 }
 
-function minutesLabel(minutes) {
-  const value = Math.max(0, Number(minutes) || 0)
-  return value < 1 ? 'under 1 min' : `${value} min`
-}
-
 const headline = computed(() => {
-  if (averageMinutes.value === null) {
-    return 'Delivery times update here as orders complete.'
+  if (recentDeliveries.value.length === 0) {
+    return 'Latest deliveries update here as orders complete.'
   }
-  if (averageMinutes.value <= 15) {
-    return `Deliveries are fast right now — average ${minutesLabel(averageMinutes.value)}.`
-  }
-  return `Average delivery time right now is ${minutesLabel(averageMinutes.value)}.`
+  return 'Latest delivered order'
 })
 
 function handleVisibility() {
@@ -119,11 +110,6 @@ onUnmounted(() => {
             · placed {{ clockOf(item.placedAt) }} → delivered {{ clockOf(item.deliveredAt) }}
           </span>
         </p>
-        <span
-          class="num shrink-0 rounded-md bg-mint-400/15 px-2 py-0.5 text-xs font-semibold text-mint-400 ring-1 ring-mint-400/30"
-        >
-          {{ minutesLabel(item.minutes) }}
-        </span>
       </div>
     </div>
 
