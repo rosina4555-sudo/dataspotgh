@@ -6,6 +6,7 @@ import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
 import { createOrder, formatPhone, isValidPhone, limitPhone, networkForPhone, normalizePhone, phoneErrorMessage, statusInfo } from '@/lib/orders'
 import { ui } from '@/lib/ui'
+import { theme } from '@/lib/theme'
 
 const POLL_INTERVAL_MS = 3000
 const POLL_LIMIT_MS = 60000
@@ -611,7 +612,7 @@ onUnmounted(() => {
         class="flex cursor-pointer flex-col rounded-2xl px-4 py-3.5 shadow-lg shadow-ink-950/40 transition-transform duration-150 sm:px-5 sm:py-4"
         :class="[
           activeNetwork.cardClass,
-          selectedId === bundle.id ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-950' : '',
+          selectedId === bundle.id ? 'ring-2 ring-mist-50 ring-offset-2 ring-offset-ink-900' : '',
         ]"
         @click="toggleBundle(bundle)"
       >
@@ -773,6 +774,7 @@ onUnmounted(() => {
       <div
         v-if="pending"
         class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/80 p-4 backdrop-blur-sm"
+        :class="{ 'theme-light': theme === 'light' }"
         @click.self="cancelConfirm"
       >
         <div
@@ -904,6 +906,7 @@ onUnmounted(() => {
       <div
         v-if="checkout"
         class="fixed inset-0 z-50 grid place-items-center bg-ink-950/80 p-4 backdrop-blur-sm"
+        :class="{ 'theme-light': theme === 'light' }"
         @click.self="closeCheckout"
       >
         <div

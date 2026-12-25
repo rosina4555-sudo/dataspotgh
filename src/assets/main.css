@@ -176,6 +176,86 @@
   }
 }
 
+/* Light theme for the public pages. Ink stays dark for text on yellow buttons. */
+.theme-light {
+  color-scheme: light;
+  background-color: #f4f7fb;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f7f9fc;
+  --color-ink-800: #eef2f8;
+  --color-ink-700: #d6dfec;
+  --color-ink-600: #bac8dc;
+
+  --color-mist-50: #0f172a;
+  --color-mist-100: #182232;
+  --color-mist-200: #2f3f57;
+  --color-mist-300: #4a5b76;
+  --color-mist-400: #5d6e8a;
+  --color-mist-500: #7888a3;
+}
+
+.theme-light .bg-ink-950 {
+  background-color: #f4f7fb;
+}
+
+.theme-light .bg-ink-950\/85 {
+  background-color: rgb(244 247 251 / 0.85);
+}
+
+.theme-light .bg-ink-950\/95 {
+  background-color: rgb(244 247 251 / 0.95);
+}
+
+.theme-light .bg-ink-950\/50,
+.theme-light .bg-ink-950\/60 {
+  background-color: rgb(16 24 40 / 0.05);
+}
+
+.theme-light .text-sun-400 {
+  color: #9a6f00;
+}
+
+.theme-light .text-sun-300,
+.theme-light .text-sun-200 {
+  color: #7a5a00;
+}
+
+.theme-light .hover\:text-sun-300:hover {
+  color: #7a5a00;
+}
+
+.theme-light .text-mint-400 {
+  color: #0b8a5a;
+}
+
+.theme-light .text-red-300 {
+  color: #b42318;
+}
+
+.theme-light .text-red-200 {
+  color: #991b1b;
+}
+
+.theme-light .text-sky-300 {
+  color: #0369a1;
+}
+
+.theme-light .text-grass-400 {
+  color: #15803d;
+}
+
+.theme-light .text-aqua-300 {
+  color: #1d5fb5;
+}
+
+.theme-light .text-aqua-200 {
+  color: #1e4e8c;
+}
+
+.theme-light .date-field input[type="date"] {
+  color-scheme: light;
+}
+
 @keyframes live-pulse {
   0%,
   100% {

@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import { clearSession, session } from '@/lib/auth'
 import { ui } from '@/lib/ui'
+import { theme, toggleTheme } from '@/lib/theme'
 
 const route = useRoute()
 const router = useRouter()
@@ -63,6 +64,41 @@ function openTrack() {
       </nav>
 
       <div class="hidden items-center gap-2 md:flex">
+        <button
+          type="button"
+          class="grid size-10 place-items-center rounded-xl border border-ink-700 text-mist-200 transition-colors duration-150 hover:border-sun-400/60 hover:bg-ink-800 hover:text-mist-50"
+          :aria-label="theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'"
+          :title="theme === 'light' ? 'Dark mode' : 'Light mode'"
+          @click="toggleTheme"
+        >
+          <svg
+            v-if="theme === 'light'"
+            viewBox="0 0 24 24"
+            class="size-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z" />
+          </svg>
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            class="size-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        </button>
         <template v-if="session">
           <RouterLink
             :to="session.user?.role === 'admin' ? '/admin' : '/dashboard'"
@@ -94,14 +130,50 @@ function openTrack() {
         </template>
       </div>
 
-      <button
-        type="button"
-        class="grid size-10 place-items-center rounded-xl border border-ink-700 text-mist-100 transition-colors duration-150 hover:border-sun-400/60 md:hidden"
-        :aria-expanded="menuOpen"
-        aria-controls="mobile-menu"
-        aria-label="Toggle menu"
-        @click="menuOpen = !menuOpen"
-      >
+      <div class="flex items-center gap-2 md:hidden">
+        <button
+          type="button"
+          class="grid size-10 place-items-center rounded-xl border border-ink-700 text-mist-100 transition-colors duration-150 hover:border-sun-400/60"
+          :aria-label="theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'"
+          :title="theme === 'light' ? 'Dark mode' : 'Light mode'"
+          @click="toggleTheme"
+        >
+          <svg
+            v-if="theme === 'light'"
+            viewBox="0 0 24 24"
+            class="size-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.5 6.5 0 0 0 9.8 9.8z" />
+          </svg>
+          <svg
+            v-else
+            viewBox="0 0 24 24"
+            class="size-5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="grid size-10 place-items-center rounded-xl border border-ink-700 text-mist-100 transition-colors duration-150 hover:border-sun-400/60"
+          :aria-expanded="menuOpen"
+          aria-controls="mobile-menu"
+          aria-label="Toggle menu"
+          @click="menuOpen = !menuOpen"
+        >
         <svg
           v-if="!menuOpen"
           viewBox="0 0 24 24"
@@ -129,7 +201,8 @@ function openTrack() {
           <path d="M6 6l12 12" />
           <path d="M18 6L6 18" />
         </svg>
-      </button>
+        </button>
+      </div>
     </div>
 
     <div

@@ -13,6 +13,7 @@ import {
   trackOrder,
 } from '@/lib/orders'
 import { ui } from '@/lib/ui'
+import { theme } from '@/lib/theme'
 
 const mode = ref('phone')
 const query = ref('')
@@ -246,6 +247,7 @@ onBeforeUnmount(() => {
     <div
       v-if="ui.trackOpen"
       class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink-950/80 p-4 backdrop-blur-sm"
+      :class="{ 'theme-light': theme === 'light' }"
       @click.self="close"
     >
       <div

@@ -6,6 +6,7 @@ import SiteHeader from '@/components/SiteHeader.vue'
 import TrackOrder from '@/components/TrackOrder.vue'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
+import { theme } from '@/lib/theme'
 
 const route = useRoute()
 const initialStorePath = window.location.pathname.startsWith('/store/')
@@ -16,7 +17,10 @@ const bareLayout = computed(
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col bg-ink-950 text-mist-100">
+  <div
+    class="flex min-h-screen flex-col bg-ink-950 text-mist-100"
+    :class="{ 'theme-light': !appLayout && theme === 'light' }"
+  >
     <SiteHeader v-if="!appLayout && !bareLayout" />
     <main class="flex-1">
       <RouterView />

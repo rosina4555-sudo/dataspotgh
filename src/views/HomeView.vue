@@ -209,7 +209,7 @@ const memberPerks = [
               <h2 class="font-display text-3xl font-bold tracking-tight sm:text-4xl">
                 Want more than a quick top-up?
               </h2>
-              <p class="mt-3 max-w-lg text-lg text-ink-900/80">
+              <p class="mt-3 max-w-lg text-lg text-[#182232]/80">
                 Create a free account and keep your numbers, orders, and offers in one place.
               </p>
               <ul class="mt-6 space-y-3">
@@ -219,7 +219,7 @@ const memberPerks = [
                   class="flex items-center gap-3 text-base font-medium"
                 >
                   <span
-                    class="grid size-6 shrink-0 place-items-center rounded-full bg-ink-950 text-sun-400"
+                    class="grid size-6 shrink-0 place-items-center rounded-full bg-[#101828] text-[#ffd12e]"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -242,13 +242,13 @@ const memberPerks = [
             <div class="flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
               <RouterLink
                 to="/signup"
-                class="rounded-xl bg-ink-950 px-6 py-3.5 text-center text-base font-bold text-sun-400 transition-colors duration-150 hover:bg-ink-900"
+                class="rounded-xl bg-[#101828] px-6 py-3.5 text-center text-base font-bold text-[#ffd12e] transition-colors duration-150 hover:bg-[#182232]"
               >
                 Create a free account
               </RouterLink>
               <RouterLink
                 to="/login"
-                class="rounded-xl border-2 border-ink-950/25 px-6 py-3.5 text-center text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-ink-950/10"
+                class="rounded-xl border-2 border-[#101828]/25 px-6 py-3.5 text-center text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-[#101828]/10"
               >
                 Sign in
               </RouterLink>
