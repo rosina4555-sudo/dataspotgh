@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import PaystackPop from '@paystack/inline-js'
 import { networks } from '@/data/bundles'
+import BundleTypeTabs from '@/components/BundleTypeTabs.vue'
 import { formatCedis } from '@/lib/format'
 import { api } from '@/lib/api'
 import { fetchSupportPhone } from '@/lib/contact'
@@ -85,6 +86,7 @@ function scrollToBundles() {
 }
 
 function jumpToNetwork(id) {
+  activeCategory.value = isExpressNetwork(id) ? 'express' : 'normal'
   if (activeNetworkId.value !== id) {
     activeNetworkId.value = id
     resetSelection()
@@ -101,19 +103,26 @@ const loading = ref(true)
 const loadError = ref('')
 const allBundles = ref([])
 const afaOffer = ref(null)
+const activeCategory = ref('normal')
 const activeNetworkId = ref(networks[0].id)
+const isExpressNetwork = (id) => String(id).endsWith('-express')
 const availableNetworks = computed(() =>
-  networks.filter((network) =>
-    network.id === 'afa'
+  networks.filter((network) => {
+    const categoryMatch = activeCategory.value === 'express' ? isExpressNetwork(network.id) : !isExpressNetwork(network.id)
+    if (!categoryMatch) return false
+    return network.id === 'afa'
       ? Boolean(afaOffer.value?.available)
-      : allBundles.value.some((bundle) => bundle.network === network.id),
-  ),
+      : allBundles.value.some((bundle) => bundle.network === network.id)
+  }),
 )
 const activeNetwork = computed(
   () => networks.find((network) => network.id === activeNetworkId.value) ?? networks[0],
 )
 const bundles = computed(() =>
-  allBundles.value.filter((bundle) => bundle.network === activeNetworkId.value),
+  allBundles.value.filter((bundle) =>
+    bundle.network === activeNetworkId.value
+    && (activeCategory.value === 'express' ? isExpressNetwork(bundle.network) : !isExpressNetwork(bundle.network)),
+  ),
 )
 
 async function loadStore() {
@@ -124,11 +133,8 @@ async function loadStore() {
     store.value = result.store ?? null
     allBundles.value = result.bundles ?? []
     afaOffer.value = result.afa ?? null
-    if (
-      availableNetworks.value.length > 0 &&
-      !availableNetworks.value.some((network) => network.id === activeNetworkId.value)
-    ) {
-      activeNetworkId.value = availableNetworks.value[0].id
+    if (!availableNetworks.value.some((network) => network.id === activeNetworkId.value)) {
+      activeNetworkId.value = availableNetworks.value[0]?.id ?? ''
     }
   } catch (error) {
     loadError.value = error.message
@@ -251,6 +257,13 @@ function selectNetwork(id) {
   if (activeNetworkId.value === id) return
   activeNetworkId.value = id
   resetSelection()
+}
+
+function selectCategory(category) {
+  if (activeCategory.value === category) return
+  activeCategory.value = category
+  resetSelection()
+  activeNetworkId.value = availableNetworks.value[0]?.id ?? ''
 }
 
 function toggleBundle(bundle) {
@@ -700,7 +713,13 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-    <div v-if="availableNetworks.length > 0" class="rounded-2xl bg-ink-850/70 p-1.5 sm:p-2" role="group" aria-label="Choose a network">
+    <BundleTypeTabs :model-value="activeCategory" @update:model-value="selectCategory" />
+
+    <div v-if="availableNetworks.length === 0" class="rounded-2xl border border-ink-700 bg-ink-900/50 p-6 text-center text-sm text-mist-300">
+      No {{ activeCategory === 'express' ? 'Express' : 'normal' }} packages are available right now.
+    </div>
+
+    <div v-else class="rounded-2xl bg-ink-850/70 p-1.5 sm:p-2" role="group" aria-label="Choose a network">
       <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
         <button
           v-for="network in availableNetworks"

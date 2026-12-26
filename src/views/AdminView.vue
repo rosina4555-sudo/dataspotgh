@@ -1203,10 +1203,14 @@ onMounted(load)
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p class="text-[11px] font-bold tracking-[0.18em] text-[#ffb066] uppercase">MTN Express category</p>
-                  <p class="mt-1 text-sm text-mist-100">
-                    {{ expressSummary.total }} Express bundles are set up; {{ expressSummary.visible }} visible.
+                  <p v-if="expressSummary.visible === 0" class="mt-1 text-sm text-mist-100">
+                    {{ expressSummary.total }} Express bundles are set up; currently all hidden.
                     They are <strong class="font-bold text-white">off by default</strong>, so they do not appear on guest,
                     user or agent purchase pages until you enable them.
+                  </p>
+                  <p v-else class="mt-1 text-sm text-mist-100">
+                    {{ expressSummary.total }} Express bundles are set up; {{ expressSummary.visible }} visible in the Express tab only.
+                    Hide them here to remove Express from guest, user and agent purchase pages.
                   </p>
                   <p class="mt-1 text-xs text-mist-400">
                     Main retail price applies to guests and signed-in customers; Agent base price applies to agent stores.

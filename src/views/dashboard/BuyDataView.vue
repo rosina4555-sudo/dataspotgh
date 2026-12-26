@@ -7,6 +7,7 @@ import { formatCedis } from '@/lib/format'
 import { formatPhone, isValidPhone, limitPhone, normalizePhone, phoneErrorMessage } from '@/lib/orders'
 import { NETWORK_FULL_NAMES, NETWORK_LABELS, orderDisplayInfo } from '@/lib/account'
 import { networks as networkConfigs } from '@/data/bundles'
+import BundleTypeTabs from '@/components/BundleTypeTabs.vue'
 import { openPaystackPopup } from '@/lib/paystack'
 
 const POLL_INTERVAL_MS = 3000
@@ -21,6 +22,7 @@ const error = ref('')
 const bundles = ref([])
 const afaOffer = ref(null)
 const wallet = ref({ balance_pesewas: 0 })
+const activeCategory = ref('normal')
 const activeNetwork = ref('mtn')
 const selectedId = ref(null)
 const form = reactive({ phone: '' })
@@ -36,13 +38,16 @@ let pollStartedAt = 0
 let popupHandle = null
 
 const networkMap = Object.fromEntries(networkConfigs.map((network) => [network.id, network]))
+const isExpressNetwork = (id) => String(id).endsWith('-express')
 
 const availableNetworks = computed(() =>
-  networkConfigs.filter((network) =>
-    network.id === 'afa'
+  networkConfigs.filter((network) => {
+    const categoryMatch = activeCategory.value === 'express' ? isExpressNetwork(network.id) : !isExpressNetwork(network.id)
+    if (!categoryMatch) return false
+    return network.id === 'afa'
       ? Boolean(afaOffer.value?.available)
-      : bundles.value.some((bundle) => bundle.network === network.id),
-  ),
+      : bundles.value.some((bundle) => bundle.network === network.id)
+  }),
 )
 const isAfa = computed(() => activeNetwork.value === 'afa')
 const afaForm = reactive({
@@ -64,7 +69,10 @@ const activeNetworkConfig = computed(
 )
 
 const visibleBundles = computed(() =>
-  bundles.value.filter((bundle) => bundle.network === activeNetwork.value),
+  bundles.value.filter((bundle) =>
+    bundle.network === activeNetwork.value
+    && (activeCategory.value === 'express' ? isExpressNetwork(bundle.network) : !isExpressNetwork(bundle.network)),
+  ),
 )
 
 const selectedBundle = computed(
@@ -84,6 +92,14 @@ function selectNetwork(code) {
   activeNetwork.value = code
   selectedId.value = null
   submitError.value = ''
+}
+
+function selectCategory(category) {
+  if (activeCategory.value === category) return
+  activeCategory.value = category
+  selectedId.value = null
+  submitError.value = ''
+  activeNetwork.value = availableNetworks.value[0]?.id ?? ''
 }
 
 function selectBundle(bundle) {
@@ -115,11 +131,14 @@ async function load() {
     wallet.value = walletResult.wallet ?? { balance_pesewas: 0 }
     if (!form.phone) form.phone = session.user?.phone ?? ''
     const requested = String(route.query.network ?? '').toLowerCase()
+    if (requested && isExpressNetwork(requested)) {
+      activeCategory.value = 'express'
+    }
     if (requested && availableNetworks.value.some((network) => network.id === requested)) {
       activeNetwork.value = requested
       selectedId.value = null
-    } else if (!availableNetworks.value.some((network) => network.id === activeNetwork.value) && availableNetworks.value.length > 0) {
-      activeNetwork.value = availableNetworks.value[0].id
+    } else if (!availableNetworks.value.some((network) => network.id === activeNetwork.value)) {
+      activeNetwork.value = availableNetworks.value[0]?.id ?? ''
     }
   } catch (err) {
     if (err.status === 401) {
@@ -517,7 +536,15 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Choose a network">
+        <div class="mt-4">
+          <BundleTypeTabs :model-value="activeCategory" @update:model-value="selectCategory" />
+        </div>
+
+        <div v-if="availableNetworks.length === 0" class="mt-4 rounded-xl border border-dash-700 bg-dash-900/40 p-6 text-center text-sm text-mist-300">
+          No {{ activeCategory === 'express' ? 'Express' : 'normal' }} packages are available right now.
+        </div>
+
+        <div v-else class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5" role="group" aria-label="Choose a network">
           <button
             v-for="network in availableNetworks"
             :key="network.id"
