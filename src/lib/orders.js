@@ -13,12 +13,14 @@ export function isValidPhone(value) {
 // Ghana numbering plan prefixes for each network we sell.
 export const NETWORK_PREFIXES = {
   mtn: ['024', '025', '053', '054', '055', '059'],
+  'mtn-express': ['024', '025', '053', '054', '055', '059'],
   telecel: ['020', '050'],
   airtel: ['023', '026', '027', '056', '057'],
 }
 
 export const NETWORK_PREFIX_NAMES = {
   mtn: 'MTN',
+  'mtn-express': 'MTN Express',
   telecel: 'Telecel',
   airtel: 'AirtelTigo',
 }

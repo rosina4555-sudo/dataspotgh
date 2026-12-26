@@ -1,5 +1,6 @@
 export const NETWORK_LABELS = {
   mtn: 'MTN',
+  'mtn-express': 'MTN Express',
   airtel: 'AT',
   telecel: 'Telecel',
   mashup: 'MashUp',
@@ -8,6 +9,7 @@ export const NETWORK_LABELS = {
 
 export const NETWORK_FULL_NAMES = {
   mtn: 'MTN',
+  'mtn-express': 'MTN Express',
   airtel: 'AirtelTigo',
   telecel: 'Telecel',
   mashup: 'MashUp',

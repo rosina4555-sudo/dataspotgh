@@ -10,6 +10,7 @@ const router = useRouter()
 
 const NETWORK_LABELS = {
   mtn: 'MTN',
+  'mtn-express': 'MTN Express',
   telecel: 'Telecel',
   airtel: 'AirtelTigo',
   mashup: 'MashUp',

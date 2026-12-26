@@ -237,6 +237,7 @@ onUnmounted(() => {
 
 const NETWORK_LABELS = {
   mtn: 'MTN',
+  'mtn-express': 'MTN Express',
   telecel: 'Telecel',
   airtel: 'AirtelTigo',
   mashup: 'Mashup',
@@ -251,11 +252,17 @@ const networks = computed(() =>
   })),
 )
 
+const expressSummary = computed(() => {
+  const row = (data.value?.network_summary ?? []).find((item) => item.network === 'mtn-express')
+  return { total: Number(row?.total ?? 0), visible: Number(row?.visible ?? 0) }
+})
+
 const edits = reactive({})
 const mapEdits = reactive({})
 
 const networkCodes = {
   mtn: ['MTN'],
+  'mtn-express': ['MTN'],
   telecel: ['TELECEL', 'VODAFONE', 'VOD'],
   airtel: ['AT', 'AIRTELTIGO', 'AIRTEL-TIGO', 'AIRTEL TIGO', 'TIGO'],
   mashup: ['MASHUP'],
@@ -267,7 +274,9 @@ function ghs(minor) {
 
 function packagesFor(bundle) {
   const codes = networkCodes[bundle.network] ?? []
-  return packageOptions.value.filter((p) => codes.includes(p.network_code))
+  const wantsExpress = bundle.network === 'mtn-express'
+  return packageOptions.value.filter((p) => codes.includes(p.network_code)
+    && ((p.category ?? 'normal') === 'express') === wantsExpress)
 }
 
 function signOut() {
@@ -1187,6 +1196,27 @@ onMounted(load)
           </div>
 
           <div v-if="activeTab === 'bundles'" class="mt-6 space-y-4">
+            <section
+              v-if="expressSummary.total > 0"
+              class="rounded-2xl border border-[#ff7a00]/60 bg-[#ff7a00]/10 p-4 sm:p-5"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="text-[11px] font-bold tracking-[0.18em] text-[#ffb066] uppercase">MTN Express category</p>
+                  <p class="mt-1 text-sm text-mist-100">
+                    {{ expressSummary.total }} Express bundles are set up; {{ expressSummary.visible }} visible.
+                    They are <strong class="font-bold text-white">off by default</strong>, so they do not appear on guest,
+                    user or agent purchase pages until you enable them.
+                  </p>
+                  <p class="mt-1 text-xs text-mist-400">
+                    Main retail price applies to guests and signed-in customers; Agent base price applies to agent stores.
+                    Use the Express row checkboxes and Save prices, or the Express network Show/Hide controls.
+                  </p>
+                </div>
+                <span class="rounded-full bg-[#ff7a00] px-3 py-1.5 text-xs font-black text-ink-950 uppercase">Express</span>
+              </div>
+            </section>
+
             <section class="dash-card dash-card-bar p-5">
               <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -1219,10 +1249,14 @@ onMounted(load)
                 <div
                   v-for="net in networks"
                   :key="net.code"
-                  class="rounded-2xl border border-dash-700/70 bg-dash-850/50 p-3"
+                  class="rounded-2xl border p-3"
+                  :class="net.code === 'mtn-express' ? 'border-[#ff7a00]/60 bg-[#ff7a00]/10' : 'border-dash-700/70 bg-dash-850/50'"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <p class="text-sm font-semibold text-white">{{ net.label }}</p>
+                    <p class="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-white">
+                      {{ net.label }}
+                      <span v-if="net.code === 'mtn-express'" class="rounded-full bg-[#ff7a00] px-1.5 py-0.5 text-[9px] font-black text-ink-950 uppercase">Express</span>
+                    </p>
                     <span
                       class="num text-xs"
                       :class="net.visible === net.total ? 'text-mint-400' : net.visible === 0 ? 'text-mist-500' : 'text-sun-300'"
@@ -1267,10 +1301,19 @@ onMounted(load)
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-dash-700/50">
-                  <tr v-for="bundle in data.bundles" :key="bundle.id" class="transition-colors hover:bg-dash-850/40">
+                  <tr
+                    v-for="bundle in data.bundles"
+                    :key="bundle.id"
+                    class="transition-colors hover:bg-dash-850/40"
+                    :class="bundle.network === 'mtn-express' ? 'bg-[#ff7a00]/10 hover:bg-[#ff7a00]/15' : ''"
+                  >
                     <td class="px-4 py-3">
-                      <p class="font-semibold text-white">{{ bundle.id }}</p>
-                      <p class="text-xs text-mist-400">{{ bundle.network }} · {{ bundle.size }} · {{ bundle.validity }}</p>
+                      <p class="flex flex-wrap items-center gap-1.5 font-semibold text-white">
+                        {{ bundle.id }}
+                        <span v-if="bundle.network === 'mtn-express'" class="rounded-full bg-[#ff7a00] px-1.5 py-0.5 text-[9px] font-black text-ink-950 uppercase">Express</span>
+                        <span v-if="bundle.network === 'mtn-express' && !bundle.active" class="rounded-full border border-[#ff7a00]/60 px-1.5 py-0.5 text-[9px] font-semibold text-[#ffb066]">Off by default</span>
+                      </p>
+                      <p class="text-xs text-mist-400">{{ NETWORK_LABELS[bundle.network] ?? bundle.network }} · {{ bundle.size }} · {{ bundle.validity }}</p>
                     </td>
                     <td class="num px-4 py-3 text-mist-200">
                       {{ ghs(bundle.provider_price_minor) }}
@@ -1317,8 +1360,8 @@ onMounted(load)
                     <td class="px-4 py-3">
                       <label class="inline-flex items-center gap-2 text-xs text-mist-200">
                         <input v-model="edits[bundle.id].active" type="checkbox" class="accent-sun-400" />
-                        <span :class="bundle.provider_sellable ? 'text-mint-400' : 'text-mist-500'">
-                          {{ bundle.provider_sellable ? 'Sellable' : 'Hidden' }}
+                        <span :class="edits[bundle.id]?.active ? (bundle.provider_sellable ? 'text-mint-400' : 'text-red-300') : 'text-mist-500'">
+                          {{ !edits[bundle.id]?.active ? 'Hidden (off)' : bundle.provider_sellable ? 'Visible' : 'Hidden by price' }}
                         </span>
                       </label>
                     </td>
@@ -2160,6 +2203,7 @@ onMounted(load)
                   <tr>
                     <th class="px-4 py-3 font-semibold">ID</th>
                     <th class="px-4 py-3 font-semibold">Network</th>
+                    <th class="px-4 py-3 font-semibold">Category</th>
                     <th class="px-4 py-3 font-semibold">Package</th>
                     <th class="px-4 py-3 font-semibold">Cost</th>
                     <th class="px-4 py-3 font-semibold">Sellable</th>
@@ -2168,11 +2212,20 @@ onMounted(load)
                 </thead>
                 <tbody class="divide-y divide-dash-700/50">
                   <tr v-if="!listLoading && data.packages.length === 0">
-                    <td colspan="6" class="px-4 py-10 text-center text-sm text-mist-400">No provider packages yet.</td>
+                    <td colspan="7" class="px-4 py-10 text-center text-sm text-mist-400">No provider packages yet.</td>
                   </tr>
-                  <tr v-for="pkg in data.packages" :key="pkg.id" class="transition-colors hover:bg-dash-850/40">
+                  <tr
+                    v-for="pkg in data.packages"
+                    :key="pkg.id"
+                    class="transition-colors hover:bg-dash-850/40"
+                    :class="pkg.category === 'express' ? 'bg-[#ff7a00]/10 hover:bg-[#ff7a00]/15' : ''"
+                  >
                     <td class="num px-4 py-3 text-mist-200">#{{ pkg.id }}</td>
                     <td class="px-4 py-3 text-mist-200">{{ pkg.network_code }}</td>
+                    <td class="px-4 py-3">
+                      <span v-if="pkg.category === 'express'" class="rounded-full bg-[#ff7a00] px-2 py-0.5 text-[10px] font-black text-ink-950 uppercase">Express</span>
+                      <span v-else class="text-xs text-mist-400">Normal</span>
+                    </td>
                     <td class="px-4 py-3 text-white">{{ pkg.name }} <span class="text-xs text-mist-400">({{ pkg.size_label }})</span></td>
                     <td class="num px-4 py-3 text-mist-200">GHS {{ ghs(pkg.price_minor) }}</td>
                     <td class="px-4 py-3" :class="pkg.sellable ? 'text-mint-400' : 'text-red-300'">{{ pkg.sellable ? 'Yes' : 'No' }}</td>

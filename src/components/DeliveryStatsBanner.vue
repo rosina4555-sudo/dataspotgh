@@ -30,6 +30,7 @@ function networkName(id) {
 
 function networkDotClass(id) {
   if (id === 'mtn') return 'bg-sun-400'
+  if (id === 'mtn-express') return 'bg-[#ff7a00]'
   if (id === 'airtel') return 'bg-net-airtel'
   if (id === 'telecel') return 'bg-net-telecel'
   if (id === 'mashup') return 'bg-net-mashup'
