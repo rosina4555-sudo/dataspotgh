@@ -15,21 +15,20 @@ let refreshTimer = null
 const latest = computed(() => (delivery.value?.recent ?? [])[0] ?? null)
 
 const estimateMinutes = computed(() => {
-  const recent = (delivery.value?.recent ?? [])
-    .map((item) => Number(item.minutes))
-    .filter((value) => Number.isFinite(value))
-  if (recent.length > 0) {
-    return recent.reduce((sum, value) => sum + value, 0) / recent.length
+  if (!latest.value) return null
+  const placed = new Date(latest.value.placedAt).getTime()
+  const delivered = new Date(latest.value.deliveredAt).getTime()
+  if (Number.isFinite(placed) && Number.isFinite(delivered) && delivered >= placed) {
+    return Math.max(1, Math.ceil((delivered - placed) / 60000))
   }
-  const average = Number(delivery.value?.summary?.averageMinutes)
-  return Number.isFinite(average) ? average : null
+  const minutes = Number(latest.value.minutes)
+  return Number.isFinite(minutes) ? Math.max(1, Math.round(minutes)) : null
 })
 
 function formatEstimate(minutes) {
-  const rounded = Math.max(1, Math.round(minutes / 5)) * 5
-  if (rounded < 60) return `About ${rounded} mins`
-  const hours = Math.floor(rounded / 60)
-  const remainder = rounded % 60
+  if (minutes < 60) return minutes === 1 ? 'About 1 min' : `About ${minutes} mins`
+  const hours = Math.floor(minutes / 60)
+  const remainder = minutes % 60
   const hourLabel = `${hours} ${hours === 1 ? 'hr' : 'hrs'}`
   return remainder === 0 ? `About ${hourLabel}` : `About ${hourLabel} ${remainder} mins`
 }
@@ -192,7 +191,7 @@ onUnmounted(() => {
     <div v-if="open" class="border-t border-ink-700/70 px-4 pt-2 pb-2.5 sm:px-5 sm:pb-3">
       <template v-if="latest">
         <p class="text-[11px] leading-snug text-mist-300 sm:text-xs">
-          Based on recent completed deliveries · latest:
+          Based on the latest completed delivery:
           <span class="font-semibold text-mist-100">{{ networkName(latest.network) }}<template v-if="latest.bundleSize"> · {{ latest.bundleSize }}</template></span>
         </p>
 

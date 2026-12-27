@@ -17,7 +17,7 @@ const steps = [
   {
     number: '03',
     title: 'Pay and receive',
-    text: 'Approve the Mobile Money prompt. Your bundle is usually delivered in about 15 minutes.',
+    text: 'Approve the Mobile Money prompt. Your bundle is sent to the number right after payment.',
   },
 ]
 
@@ -30,7 +30,7 @@ const faqs = [
   {
     question: 'How long does delivery take?',
     answer:
-      'Most bundles arrive in about 15 minutes. If yours is taking longer, use Track order with your reference.',
+      'Delivery time varies by network and load. The live estimate above is based on the latest completed delivery. Use Track order with your reference if you need to check an order.',
   },
   {
     question: 'Which networks can I buy for?',
@@ -125,7 +125,7 @@ const memberPerks = [
               </svg>
             </summary>
             <ul class="mt-3 space-y-1.5 text-sm leading-relaxed text-mist-300">
-              <li>Data usually arrives in about 15 minutes.</li>
+              <li>The live estimate above uses the actual time from the latest completed delivery.</li>
               <li>Enter only a name and the number that gets the data. No account is needed.</li>
               <li>Check the number before you pay. Sent data cannot be moved to another number.</li>
             </ul>
