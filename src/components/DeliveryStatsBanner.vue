@@ -14,36 +14,58 @@ let refreshTimer = null
 
 const latest = computed(() => (delivery.value?.recent ?? [])[0] ?? null)
 
+const estimateMinutes = computed(() => {
+  const recent = (delivery.value?.recent ?? [])
+    .map((item) => Number(item.minutes))
+    .filter((value) => Number.isFinite(value))
+  if (recent.length > 0) {
+    return recent.reduce((sum, value) => sum + value, 0) / recent.length
+  }
+  const average = Number(delivery.value?.summary?.averageMinutes)
+  return Number.isFinite(average) ? average : null
+})
+
+function formatEstimate(minutes) {
+  const rounded = Math.max(1, Math.round(minutes / 5)) * 5
+  if (rounded < 60) return `About ${rounded} mins`
+  const hours = Math.floor(rounded / 60)
+  const remainder = rounded % 60
+  const hourLabel = `${hours} ${hours === 1 ? 'hr' : 'hrs'}`
+  return remainder === 0 ? `About ${hourLabel}` : `About ${hourLabel} ${remainder} mins`
+}
+
+const estimateLabel = computed(() =>
+  estimateMinutes.value === null ? '' : formatEstimate(estimateMinutes.value),
+)
+
 const timing = computed(() => {
-  if (!latest.value) return null
-  const minutes = Number(latest.value.minutes ?? 0)
+  const minutes = estimateMinutes.value
+  if (minutes === null) return null
+  const fast = minutes <= 15
   if (minutes <= 5) {
     return {
-      label: 'Very fast delivery',
-      short: 'Very fast',
       dot: 'bg-mint-400',
       text: 'text-mint-400',
       edge: 'bg-mint-400',
       pill: 'border-mint-400/40 bg-mint-400/10 text-mint-400',
+      fast,
     }
   }
   if (minutes <= 15) {
     return {
-      label: 'Fast delivery',
-      short: 'Fast',
       dot: 'bg-sun-400',
       text: 'text-sun-300',
       edge: 'bg-sun-400',
       pill: 'border-sun-400/40 bg-sun-400/10 text-sun-300',
+      fast,
     }
   }
   return {
-    label: 'Slow delivery',
-    short: 'Slow',
-    dot: 'bg-red-400',
-    text: 'text-red-300',
-    edge: 'bg-red-400',
-    pill: 'border-red-400/40 bg-red-400/10 text-red-300',
+    dot: 'bg-sky-400',
+    text: 'text-sky-300',
+    edge: 'bg-sky-400',
+    pill: 'border-sky-400/40 bg-sky-400/10 text-sky-300',
+    fast,
   }
 })
 
@@ -127,9 +149,11 @@ onUnmounted(() => {
         <p class="mt-1 flex items-center gap-1.5 truncate font-display text-sm leading-tight font-bold sm:text-base">
           <template v-if="timing">
             <span class="size-1.5 shrink-0 rounded-full" :class="timing.dot" aria-hidden="true"></span>
-            <span :class="timing.text">{{ timing.label }}</span>
+            <span :class="timing.text">{{ estimateLabel }}</span>
           </template>
-          <span v-else class="text-mist-100">Live delivery status</span>
+          <span v-else class="text-mist-100">
+            {{ deliveryLoading ? 'Checking recent deliveries…' : 'Delivery estimate unavailable' }}
+          </span>
         </p>
       </div>
 
@@ -138,6 +162,7 @@ onUnmounted(() => {
         :class="timing ? timing.pill : 'border-mint-400/40 bg-mint-400/10 text-mint-400'"
       >
         <span class="live-dot size-1.5 rounded-full bg-current" aria-hidden="true"></span>
+        <span v-if="timing?.fast" class="text-[11px] leading-none">🔥</span>
         Live
       </span>
 
@@ -167,7 +192,7 @@ onUnmounted(() => {
     <div v-if="open" class="border-t border-ink-700/70 px-4 pt-2 pb-2.5 sm:px-5 sm:pb-3">
       <template v-if="latest">
         <p class="text-[11px] leading-snug text-mist-300 sm:text-xs">
-          Based on the most recently completed order for
+          Based on recent completed deliveries · latest:
           <span class="font-semibold text-mist-100">{{ networkName(latest.network) }}<template v-if="latest.bundleSize"> · {{ latest.bundleSize }}</template></span>
         </p>
 

@@ -17,7 +17,7 @@ const steps = [
   {
     number: '03',
     title: 'Pay and receive',
-    text: 'Approve the Mobile Money prompt. Your bundle lands on the number in minutes.',
+    text: 'Approve the Mobile Money prompt. Your bundle is usually delivered in about 15 minutes.',
   },
 ]
 
@@ -28,9 +28,9 @@ const faqs = [
       'No. Guest checkout needs only a name and a phone number. An account adds order history, saved numbers, and member-only alerts.',
   },
   {
-    question: 'How fast does data arrive?',
+    question: 'How long does delivery take?',
     answer:
-      'Most bundles land in minutes. If yours takes longer than 15 minutes, use Track order with your reference.',
+      'Most bundles arrive in about 15 minutes. If yours is taking longer, use Track order with your reference.',
   },
   {
     question: 'Which networks can I buy for?',
@@ -125,7 +125,7 @@ const memberPerks = [
               </svg>
             </summary>
             <ul class="mt-3 space-y-1.5 text-sm leading-relaxed text-mist-300">
-              <li>Data lands in minutes. Most orders take less than 15 minutes.</li>
+              <li>Data usually arrives in about 15 minutes.</li>
               <li>Enter only a name and the number that gets the data. No account is needed.</li>
               <li>Check the number before you pay. Sent data cannot be moved to another number.</li>
             </ul>
