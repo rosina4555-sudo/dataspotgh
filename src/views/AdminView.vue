@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
+import AdminFilterPanel from '@/components/AdminFilterPanel.vue'
 import PaginationControls from '@/components/PaginationControls.vue'
 import ProfileView from '@/views/dashboard/ProfileView.vue'
 import { formatDateTime, orderDisplayInfo } from '@/lib/account'
@@ -97,6 +98,29 @@ const adminTabs = [
 
 const initialTab = adminTabs.some((tab) => tab.id === route.query.tab) ? route.query.tab : 'overview'
 
+const FILTER_DEFAULTS = {
+  bundles: { search: '', network: 'all', visibility: 'all' },
+  packages: { search: '', network: 'all', category: 'all', sellable: 'all' },
+  orders: {
+    search: '',
+    phone: '',
+    from: '',
+    to: '',
+    status: 'all',
+    source: 'all',
+    network: 'all',
+    payment_method: 'all',
+    refund_state: 'all',
+    provider_status: 'all',
+  },
+  afa: { search: '', status: 'all', source: 'all', from: '', to: '' },
+  users: { search: '', role: 'all', status: 'all', from: '', to: '' },
+  refunds: { search: '', phone: '', status: 'all', method: 'all', network: 'all', from: '', to: '' },
+  stores: { search: '', status: 'all', from: '', to: '' },
+  agents: { search: '', status: 'all', network: 'all' },
+  withdrawals: { search: '', phone: '', status: 'all', network: 'all', from: '', to: '' },
+}
+
 const loading = ref(true)
 const bulkLoading = ref('')
 const mobileMenuOpen = ref(false)
@@ -116,7 +140,7 @@ const withdrawalCounts = ref({ pending: 0, processing: 0, success: 0, failed: 0,
 const withdrawalAmounts = ref({})
 const storeActionLoading = ref('')
 const withdrawalActionLoading = ref('')
-const userFilters = reactive({ search: '', role: 'all', status: 'all' })
+const userFilters = reactive({ ...FILTER_DEFAULTS.users })
 const userCounts = ref({ total: 0, active: 0, suspended: 0, admins: 0 })
 const userActionLoading = ref('')
 const editingUser = ref(null)
@@ -132,6 +156,16 @@ const refundActionLoading = ref('')
 const orderActionLoading = ref('')
 const orderStatusEdits = reactive({})
 const ORDER_STATUS_OPTIONS = ['pending', 'paid', 'processing', 'delivered', 'failed', 'cancelled']
+const ORDERS_NETWORK_OPTIONS = ['mtn', 'mtn-express', 'telecel', 'airtel', 'mashup', 'afa']
+const PROVIDER_STATUS_OPTIONS = ['PAID', 'SUBMITTED', 'SUCCESS', 'FAILED', 'SUPERVISED', 'REFUNDED', 'EXPIRED']
+const orderFilters = reactive({ ...FILTER_DEFAULTS.orders })
+const bundleFilters = reactive({ ...FILTER_DEFAULTS.bundles })
+const packageFilters = reactive({ ...FILTER_DEFAULTS.packages })
+const afaFilters = reactive({ ...FILTER_DEFAULTS.afa })
+const refundFilters = reactive({ ...FILTER_DEFAULTS.refunds })
+const storeFilters = reactive({ ...FILTER_DEFAULTS.stores })
+const agentFilters = reactive({ ...FILTER_DEFAULTS.agents })
+const withdrawalFilters = reactive({ ...FILTER_DEFAULTS.withdrawals })
 
 const REFUND_STATUS = {
   queued: { label: 'Queued', pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' },
@@ -260,6 +294,10 @@ const expressSummary = computed(() => {
   return { total: Number(row?.total ?? 0), visible: Number(row?.visible ?? 0) }
 })
 
+const packageNetworkOptions = computed(() =>
+  [...new Set(packageOptions.value.map((pkg) => String(pkg.network_code ?? '').toUpperCase()).filter(Boolean))].sort(),
+)
+
 const edits = reactive({})
 const mapEdits = reactive({})
 
@@ -313,17 +351,17 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'profile') {
       return
     } else if (tab === 'bundles') {
-      result = await api.adminBundles(session.token, pageNumber, 10)
+      result = await api.adminBundles(session.token, pageNumber, 10, bundleFilters)
       data.value.bundles = result.bundles ?? []
       populateBundleEdits(data.value.bundles)
     } else if (tab === 'orders') {
-      result = await api.adminOrders(session.token, pageNumber, 10)
+      result = await api.adminOrders(session.token, pageNumber, 10, orderFilters)
       data.value.orders = result.orders ?? []
       populateOrderEdits(data.value.orders)
     } else if (tab === 'afa') {
       const [settingsResult, ordersResult] = await Promise.all([
         api.adminAfa(session.token),
-        api.adminAfaOrders(session.token, pageNumber, 10),
+        api.adminAfaOrders(session.token, pageNumber, 10, afaFilters),
       ])
       afaData.value = settingsResult
       afaOrders.value = ordersResult.orders ?? []
@@ -332,22 +370,21 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       afaForm.active = Boolean(settingsResult.pricing?.active)
       result = ordersResult
     } else if (tab === 'refunds') {
-      result = await api.adminRefunds(session.token, pageNumber, 10)
+      result = await api.adminRefunds(session.token, pageNumber, 10, refundFilters)
       data.value.refunds = result.refunds ?? []
     } else if (tab === 'users') {
       result = await api.adminUsers(session.token, {
+        ...userFilters,
+        search: userFilters.search.trim(),
         page: pageNumber,
         perPage: 10,
-        search: userFilters.search.trim(),
-        role: userFilters.role,
-        status: userFilters.status,
       })
       data.value.users = result.users ?? []
       userCounts.value = result.counts ?? userCounts.value
     } else if (tab === 'stores') {
       const [storesResult, agentsResult] = await Promise.all([
-        api.adminStores(session.token, pageNumber, 10),
-        api.adminAgents(session.token, 1, 100),
+        api.adminStores(session.token, pageNumber, 10, storeFilters),
+        api.adminAgents(session.token, 1, 100, agentFilters),
       ])
       data.value.stores = storesResult.stores ?? []
       data.value.agents = agentsResult.agents ?? []
@@ -355,12 +392,12 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       pages.stores = storesResult.pagination?.page ?? pageNumber
       return
     } else if (tab === 'withdrawals') {
-      result = await api.adminWithdrawals(session.token, pageNumber, 10)
+      result = await api.adminWithdrawals(session.token, pageNumber, 10, withdrawalFilters)
       data.value.withdrawals = result.withdrawals ?? []
       withdrawalCounts.value = result.counts ?? withdrawalCounts.value
       withdrawalAmounts.value = result.amounts ?? {}
     } else if (tab === 'packages') {
-      result = await api.adminPackages(session.token, pageNumber, 10)
+      result = await api.adminPackages(session.token, pageNumber, 10, packageFilters)
       data.value.packages = result.packages ?? []
     } else {
       return
@@ -381,6 +418,23 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
 
 function goToPage(tab, nextPage) {
   loadTab(tab, nextPage)
+}
+
+function countActiveFilters(filters) {
+  return Object.values(filters).filter(
+    (value) => value !== null && value !== undefined && String(value).trim() !== '' && value !== 'all',
+  ).length
+}
+
+function applyTabFilters(tab) {
+  actionError.value = ''
+  pages[tab] = 1
+  loadTab(tab, 1)
+}
+
+function resetTabFilters(tab, filters, defaultsKey) {
+  Object.assign(filters, FILTER_DEFAULTS[defaultsKey])
+  applyTabFilters(tab)
 }
 
 async function refreshAfterAction() {
@@ -733,18 +787,6 @@ async function rejectWithdrawal(item) {
   } finally {
     withdrawalActionLoading.value = ''
   }
-}
-
-function applyUserFilters() {
-  pages.users = 1
-  loadTab('users', 1)
-}
-
-function resetUserFilters() {
-  userFilters.search = ''
-  userFilters.role = 'all'
-  userFilters.status = 'all'
-  applyUserFilters()
 }
 
 async function toggleUserStatus(user) {
@@ -1341,6 +1383,38 @@ onMounted(load)
               </div>
             </section>
 
+            <AdminFilterPanel
+              title="Filter bundles"
+              description="Combine search, network and visibility to narrow the bundle list."
+              :active-count="countActiveFilters(bundleFilters)"
+              @apply="applyTabFilters('bundles')"
+              @reset="resetTabFilters('bundles', bundleFilters, 'bundles')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input
+                  v-model="bundleFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Bundle ID, size, validity or package ID"
+                  aria-label="Search bundles"
+                />
+                <select v-model="bundleFilters.network" class="field" aria-label="Filter bundles by network">
+                  <option value="all">All networks</option>
+                  <option value="mtn">MTN</option>
+                  <option value="mtn-express">MTN Express</option>
+                  <option value="telecel">Telecel</option>
+                  <option value="airtel">AirtelTigo</option>
+                  <option value="mashup">Mashup</option>
+                  <option value="afa">AFA</option>
+                </select>
+                <select v-model="bundleFilters.visibility" class="field" aria-label="Filter bundles by visibility">
+                  <option value="all">All visibility</option>
+                  <option value="visible">Visible</option>
+                  <option value="hidden">Hidden</option>
+                </select>
+              </div>
+            </AdminFilterPanel>
+
             <div class="dash-card overflow-x-auto">
               <table class="w-full min-w-[1050px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
@@ -1483,6 +1557,36 @@ onMounted(load)
               </div>
             </div>
 
+            <AdminFilterPanel
+              title="Filter AFA registrations"
+              description="Search by customer, ref or Ghana Card and combine with status, source and date."
+              :active-count="countActiveFilters(afaFilters)"
+              @apply="applyTabFilters('afa')"
+              @reset="resetTabFilters('afa', afaFilters, 'afa')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <input
+                  v-model="afaFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Ref, name, phone, Ghana Card"
+                  aria-label="Search AFA registrations"
+                />
+                <select v-model="afaFilters.status" class="field" aria-label="Filter AFA registrations by status">
+                  <option value="all">All statuses</option>
+                  <option v-for="option in ORDER_STATUS_OPTIONS" :key="option" :value="option">{{ option }}</option>
+                </select>
+                <select v-model="afaFilters.source" class="field" aria-label="Filter AFA registrations by source">
+                  <option value="all">All sources</option>
+                  <option value="guest">Guest</option>
+                  <option value="account">Account</option>
+                  <option value="store">Store</option>
+                </select>
+                <input v-model="afaFilters.from" type="date" class="field" aria-label="AFA registrations from date" />
+                <input v-model="afaFilters.to" type="date" class="field" aria-label="AFA registrations to date" />
+              </div>
+            </AdminFilterPanel>
+
             <div class="dash-card overflow-x-auto">
               <table class="w-full min-w-[1240px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
@@ -1537,6 +1641,67 @@ onMounted(load)
           </div>
 
           <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">
+            <AdminFilterPanel
+              title="Filter orders"
+              description="Combine date, status, source, recipient number, network, payment, refund and provider filters."
+              :active-count="countActiveFilters(orderFilters)"
+              @apply="applyTabFilters('orders')"
+              @reset="resetTabFilters('orders', orderFilters, 'orders')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                <input
+                  v-model="orderFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Ref, customer, email, phone, store"
+                  aria-label="Search orders"
+                />
+                <input
+                  v-model="orderFilters.phone"
+                  type="tel"
+                  class="field"
+                  placeholder="Recipient number e.g. 0241234567"
+                  aria-label="Filter orders by recipient number"
+                />
+                <input v-model="orderFilters.from" type="date" class="field" aria-label="Orders from date" />
+                <input v-model="orderFilters.to" type="date" class="field" aria-label="Orders to date" />
+                <select v-model="orderFilters.status" class="field" aria-label="Filter orders by status">
+                  <option value="all">All statuses</option>
+                  <option v-for="option in ORDER_STATUS_OPTIONS" :key="option" :value="option">{{ option }}</option>
+                </select>
+                <select v-model="orderFilters.source" class="field" aria-label="Filter orders by source">
+                  <option value="all">All sources</option>
+                  <option value="guest">Guest</option>
+                  <option value="account">Account</option>
+                  <option value="store">Store</option>
+                </select>
+                <select v-model="orderFilters.network" class="field" aria-label="Filter orders by network">
+                  <option value="all">All networks</option>
+                  <option v-for="network in ORDERS_NETWORK_OPTIONS" :key="network" :value="network">
+                    {{ network === 'afa' ? 'AFA' : (NETWORK_LABELS[network] ?? network.toUpperCase()) }}
+                  </option>
+                </select>
+                <select v-model="orderFilters.payment_method" class="field" aria-label="Filter orders by payment method">
+                  <option value="all">All payment methods</option>
+                  <option value="paystack">Mobile Money</option>
+                  <option value="wallet">Wallet</option>
+                </select>
+                <select v-model="orderFilters.refund_state" class="field" aria-label="Filter orders by refund state">
+                  <option value="all">All refund states</option>
+                  <option value="none">None</option>
+                  <option value="pending">Pending</option>
+                  <option value="processing">Processing</option>
+                  <option value="refunded">Refunded</option>
+                  <option value="failed">Failed</option>
+                  <option value="manual">Manual</option>
+                </select>
+                <select v-model="orderFilters.provider_status" class="field" aria-label="Filter orders by provider status">
+                  <option value="all">All provider statuses</option>
+                  <option v-for="option in PROVIDER_STATUS_OPTIONS" :key="option" :value="option">{{ option }}</option>
+                </select>
+              </div>
+            </AdminFilterPanel>
+
             <div class="dash-card overflow-x-auto">
               <table class="w-full min-w-[1420px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
@@ -1708,7 +1873,16 @@ onMounted(load)
                 </div>
               </div>
 
-              <form class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_160px_160px_auto]" @submit.prevent="applyUserFilters">
+            </section>
+
+            <AdminFilterPanel
+              title="Filter users"
+              description="Combine search, role, account status and joined date."
+              :active-count="countActiveFilters(userFilters)"
+              @apply="applyTabFilters('users')"
+              @reset="resetTabFilters('users', userFilters, 'users')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <input
                   v-model="userFilters.search"
                   type="search"
@@ -1727,23 +1901,10 @@ onMounted(load)
                   <option value="active">Active</option>
                   <option value="suspended">Suspended</option>
                 </select>
-                <div class="flex gap-2">
-                  <button
-                    type="submit"
-                    class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300"
-                  >
-                    Filter
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded-xl border border-dash-600 px-3 py-2.5 text-sm font-semibold text-mist-200 transition hover:bg-dash-800"
-                    @click="resetUserFilters"
-                  >
-                    Reset
-                  </button>
-                </div>
-              </form>
-            </section>
+                <input v-model="userFilters.from" type="date" class="field" aria-label="Users joined from date" />
+                <input v-model="userFilters.to" type="date" class="field" aria-label="Users joined to date" />
+              </div>
+            </AdminFilterPanel>
 
             <div v-if="listLoading" class="dash-card p-8 text-center text-sm text-mist-400" role="status">
               Loading users…
@@ -1870,8 +2031,54 @@ onMounted(load)
               </p>
             </section>
 
+            <AdminFilterPanel
+              title="Filter refunds"
+              description="Combine search, recipient number, refund status, method, network and date."
+              :active-count="countActiveFilters(refundFilters)"
+              @apply="applyTabFilters('refunds')"
+              @reset="resetTabFilters('refunds', refundFilters, 'refunds')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                <input
+                  v-model="refundFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Order ref, customer, transfer ref"
+                  aria-label="Search refunds"
+                />
+                <input
+                  v-model="refundFilters.phone"
+                  type="tel"
+                  class="field"
+                  placeholder="Recipient number"
+                  aria-label="Filter refunds by recipient number"
+                />
+                <select v-model="refundFilters.status" class="field" aria-label="Filter refunds by status">
+                  <option value="all">All statuses</option>
+                  <option value="queued">Queued</option>
+                  <option value="processing">Processing</option>
+                  <option value="success">Refunded</option>
+                  <option value="failed">Failed</option>
+                  <option value="manual">Needs attention</option>
+                </select>
+                <select v-model="refundFilters.method" class="field" aria-label="Filter refunds by method">
+                  <option value="all">All methods</option>
+                  <option value="paystack_transfer">Direct MoMo</option>
+                  <option value="wallet">Wallet</option>
+                </select>
+                <select v-model="refundFilters.network" class="field" aria-label="Filter refunds by network">
+                  <option value="all">All networks</option>
+                  <option v-for="network in ORDERS_NETWORK_OPTIONS" :key="network" :value="network">
+                    {{ network === 'afa' ? 'AFA' : (NETWORK_LABELS[network] ?? network.toUpperCase()) }}
+                  </option>
+                </select>
+                <input v-model="refundFilters.from" type="date" class="field" aria-label="Refunds from date" />
+                <input v-model="refundFilters.to" type="date" class="field" aria-label="Refunds to date" />
+              </div>
+            </AdminFilterPanel>
+
             <div v-if="!data.refunds || data.refunds.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
-              No orders need a refund right now.
+              No refunds match these filters.
             </div>
 
             <ul v-else class="space-y-3">
@@ -2012,6 +2219,32 @@ onMounted(load)
               </div>
             </div>
 
+            <AdminFilterPanel
+              title="Filter stores"
+              description="Combine store or agent search, store status and created date."
+              :active-count="countActiveFilters(storeFilters)"
+              @apply="applyTabFilters('stores')"
+              @reset="resetTabFilters('stores', storeFilters, 'stores')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input
+                  v-model="storeFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Store name, slug, agent name, email or phone"
+                  aria-label="Search stores"
+                />
+                <select v-model="storeFilters.status" class="field" aria-label="Filter stores by status">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+                <input v-model="storeFilters.from" type="date" class="field" aria-label="Stores created from date" />
+                <input v-model="storeFilters.to" type="date" class="field" aria-label="Stores created to date" />
+              </div>
+            </AdminFilterPanel>
+
             <section class="dash-card overflow-x-auto">
               <div class="border-b border-dash-700/70 px-5 py-4">
                 <h2 class="font-display text-lg font-bold text-white">Stores</h2>
@@ -2101,6 +2334,35 @@ onMounted(load)
               :meta="pagination.stores"
               @change="(page) => goToPage('stores', page)"
             />
+
+            <AdminFilterPanel
+              title="Filter agents"
+              description="Combine agent search, account status and payout network."
+              :active-count="countActiveFilters(agentFilters)"
+              @apply="applyTabFilters('stores')"
+              @reset="resetTabFilters('stores', agentFilters, 'agents')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input
+                  v-model="agentFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Agent name, email, phone, store or payout phone"
+                  aria-label="Search agents"
+                />
+                <select v-model="agentFilters.status" class="field" aria-label="Filter agents by status">
+                  <option value="all">All statuses</option>
+                  <option value="active">Active</option>
+                  <option value="suspended">Suspended</option>
+                </select>
+                <select v-model="agentFilters.network" class="field" aria-label="Filter agents by payout network">
+                  <option value="all">All payout networks</option>
+                  <option value="mtn">MTN</option>
+                  <option value="telecel">Telecel</option>
+                  <option value="airtel">AirtelTigo</option>
+                </select>
+              </div>
+            </AdminFilterPanel>
 
             <section class="dash-card overflow-x-auto">
               <div class="border-b border-dash-700/70 px-5 py-4">
@@ -2196,8 +2458,50 @@ onMounted(load)
               </p>
             </section>
 
+            <AdminFilterPanel
+              title="Filter withdrawals"
+              description="Combine search, payout number, status, network and request date."
+              :active-count="countActiveFilters(withdrawalFilters)"
+              @apply="applyTabFilters('withdrawals')"
+              @reset="resetTabFilters('withdrawals', withdrawalFilters, 'withdrawals')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                <input
+                  v-model="withdrawalFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Request ref, agent, payout name or phone"
+                  aria-label="Search withdrawals"
+                />
+                <input
+                  v-model="withdrawalFilters.phone"
+                  type="tel"
+                  class="field"
+                  placeholder="Payout number"
+                  aria-label="Filter withdrawals by payout number"
+                />
+                <select v-model="withdrawalFilters.status" class="field" aria-label="Filter withdrawals by status">
+                  <option value="all">All statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="processing">Processing</option>
+                  <option value="success">Paid</option>
+                  <option value="failed">Failed</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+                <select v-model="withdrawalFilters.network" class="field" aria-label="Filter withdrawals by network">
+                  <option value="all">All networks</option>
+                  <option value="mtn">MTN</option>
+                  <option value="telecel">Telecel</option>
+                  <option value="airtel">AirtelTigo</option>
+                </select>
+                <input v-model="withdrawalFilters.from" type="date" class="field" aria-label="Withdrawals from date" />
+                <input v-model="withdrawalFilters.to" type="date" class="field" aria-label="Withdrawals to date" />
+              </div>
+            </AdminFilterPanel>
+
             <div v-if="!data.withdrawals || data.withdrawals.length === 0" class="dash-card p-8 text-center text-sm text-mist-300">
-              No withdrawal requests yet.
+              No withdrawals match these filters.
             </div>
             <div v-else class="space-y-3">
               <div class="dash-card overflow-x-auto">
@@ -2292,6 +2596,38 @@ onMounted(load)
           </div>
 
           <div v-else-if="activeTab === 'packages'" class="mt-6 space-y-4">
+            <AdminFilterPanel
+              title="Filter provider packages"
+              description="Combine search, network, category and sellable status."
+              :active-count="countActiveFilters(packageFilters)"
+              @apply="applyTabFilters('packages')"
+              @reset="resetTabFilters('packages', packageFilters, 'packages')"
+            >
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input
+                  v-model="packageFilters.search"
+                  type="search"
+                  class="field"
+                  placeholder="Package name, network, size or ID"
+                  aria-label="Search provider packages"
+                />
+                <select v-model="packageFilters.network" class="field" aria-label="Filter packages by network">
+                  <option value="all">All networks</option>
+                  <option v-for="code in packageNetworkOptions" :key="code" :value="code">{{ code }}</option>
+                </select>
+                <select v-model="packageFilters.category" class="field" aria-label="Filter packages by category">
+                  <option value="all">All categories</option>
+                  <option value="normal">Normal</option>
+                  <option value="express">Express</option>
+                </select>
+                <select v-model="packageFilters.sellable" class="field" aria-label="Filter packages by sellable status">
+                  <option value="all">All sellable statuses</option>
+                  <option value="yes">Sellable</option>
+                  <option value="no">Not sellable</option>
+                </select>
+              </div>
+            </AdminFilterPanel>
+
             <div class="dash-card overflow-x-auto">
               <table class="w-full min-w-[700px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">

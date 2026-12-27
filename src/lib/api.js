@@ -51,6 +51,17 @@ async function request(path, { method = 'GET', body, token } = {}) {
   return data
 }
 
+function adminListQuery(page, perPage, filters = {}) {
+  const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === null || value === undefined) continue
+    const normalized = String(value).trim()
+    if (normalized === '' || normalized === 'all') continue
+    query.set(key, normalized)
+  }
+  return query
+}
+
 export const api = {
   bundles() {
     return request('/api/bundles')
@@ -184,17 +195,14 @@ export const api = {
   adminOverview(token) {
     return request('/api/admin/overview', { token })
   },
-  adminBundles(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/bundles?${query}`, { token })
+  adminBundles(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/bundles?${adminListQuery(page, perPage, filters)}`, { token })
   },
-  adminPackages(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/packages?${query}`, { token })
+  adminPackages(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/packages?${adminListQuery(page, perPage, filters)}`, { token })
   },
-  adminOrders(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/orders?${query}`, { token })
+  adminOrders(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/orders?${adminListQuery(page, perPage, filters)}`, { token })
   },
   adminAfa(token) {
     return request('/api/admin/afa', { token })
@@ -202,20 +210,14 @@ export const api = {
   adminUpdateAfa(token, payload) {
     return request('/api/admin/afa', { method: 'PUT', body: payload, token })
   },
-  adminAfaOrders(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/afa-orders?${query}`, { token })
+  adminAfaOrders(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/afa-orders?${adminListQuery(page, perPage, filters)}`, { token })
   },
-  adminRefunds(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/refunds?${query}`, { token })
+  adminRefunds(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/refunds?${adminListQuery(page, perPage, filters)}`, { token })
   },
-  adminUsers(token, { page = 1, perPage = 10, search = '', role = '', status = '' } = {}) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    if (search) query.set('search', search)
-    if (role && role !== 'all') query.set('role', role)
-    if (status && status !== 'all') query.set('status', status)
-    return request(`/api/admin/users?${query}`, { token })
+  adminUsers(token, { page = 1, perPage = 10, ...filters } = {}) {
+    return request(`/api/admin/users?${adminListQuery(page, perPage, filters)}`, { token })
   },
   adminUpdateUser(token, id, payload) {
     return request(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, token })
@@ -261,20 +263,17 @@ export const api = {
   adminVerifyRefund(token, ref) {
     return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund/verify`, { method: 'POST', token })
   },
-  adminAgents(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/agents?${query}`, { token })
+  adminAgents(token, page = 1, perPage = 100, filters = {}) {
+    return request(`/api/admin/agents?${adminListQuery(page, perPage, filters)}`, { token })
   },
-  adminStores(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/stores?${query}`, { token })
+  adminStores(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/stores?${adminListQuery(page, perPage, filters)}`, { token })
   },
   adminUpdateStore(token, id, payload) {
     return request(`/api/admin/stores/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, token })
   },
-  adminWithdrawals(token, page = 1, perPage = 10) {
-    const query = new URLSearchParams({ page: String(page), per_page: String(perPage) })
-    return request(`/api/admin/withdrawals?${query}`, { token })
+  adminWithdrawals(token, page = 1, perPage = 10, filters = {}) {
+    return request(`/api/admin/withdrawals?${adminListQuery(page, perPage, filters)}`, { token })
   },
   adminProcessWithdrawal(token, id) {
     return request(`/api/admin/withdrawals/${encodeURIComponent(id)}/process`, { method: 'POST', token })
