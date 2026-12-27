@@ -245,6 +245,16 @@ export const api = {
   adminRetryOrder(token, ref) {
     return request(`/api/admin/orders/${encodeURIComponent(ref)}/retry`, { method: 'POST', token })
   },
+  adminUpdateOrderStatus(token, ref, status) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/status`, {
+      method: 'PATCH',
+      body: { status },
+      token,
+    })
+  },
+  adminRefreshOrder(token, ref) {
+    return request(`/api/admin/orders/${encodeURIComponent(ref)}/refresh`, { method: 'POST', token })
+  },
   adminInitiateRefund(token, ref) {
     return request(`/api/admin/orders/${encodeURIComponent(ref)}/refund`, { method: 'POST', token })
   },

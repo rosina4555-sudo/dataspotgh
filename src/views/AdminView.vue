@@ -129,6 +129,9 @@ const walletForm = reactive({ direction: 'credit', amount: '', note: '' })
 const walletSaving = ref(false)
 const walletError = ref('')
 const refundActionLoading = ref('')
+const orderActionLoading = ref('')
+const orderStatusEdits = reactive({})
+const ORDER_STATUS_OPTIONS = ['pending', 'paid', 'processing', 'delivered', 'failed', 'cancelled']
 
 const REFUND_STATUS = {
   queued: { label: 'Queued', pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' },
@@ -316,6 +319,7 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'orders') {
       result = await api.adminOrders(session.token, pageNumber, 10)
       data.value.orders = result.orders ?? []
+      populateOrderEdits(data.value.orders)
     } else if (tab === 'afa') {
       const [settingsResult, ordersResult] = await Promise.all([
         api.adminAfa(session.token),
@@ -546,6 +550,12 @@ async function saveMapping(bundle) {
   }
 }
 
+function populateOrderEdits(orders) {
+  for (const order of orders) {
+    orderStatusEdits[order.ref] = order.status
+  }
+}
+
 async function retryOrder(ref) {
   actionError.value = ''
   actionSuccess.value = ''
@@ -555,6 +565,47 @@ async function retryOrder(ref) {
     await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
+  }
+}
+
+async function saveOrderStatus(order) {
+  const nextStatus = orderStatusEdits[order.ref]
+  if (!nextStatus || nextStatus === order.status || orderActionLoading.value) return
+  orderActionLoading.value = `${order.ref}:status`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminUpdateOrderStatus(getSession().token, order.ref, nextStatus)
+    actionSuccess.value = `${order.ref}: order status changed to ${result.order?.status ?? nextStatus}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    orderActionLoading.value = ''
+  }
+}
+
+async function refreshOrder(order) {
+  if (!order.provider_reference || orderActionLoading.value) return
+  orderActionLoading.value = `${order.ref}:refresh`
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    const result = await api.adminRefreshOrder(getSession().token, order.ref)
+    actionSuccess.value = `${order.ref}: provider status ${result.order?.provider_status ?? 'unchanged'}, order ${result.order?.status ?? order.status}.`
+    await refreshAfterAction()
+  } catch (error) {
+    if (error.status === 401) {
+      signOut()
+      return
+    }
+    actionError.value = error.message
+  } finally {
+    orderActionLoading.value = ''
   }
 }
 
@@ -1487,7 +1538,7 @@ onMounted(load)
 
           <div v-else-if="activeTab === 'orders'" class="mt-6 space-y-4">
             <div class="dash-card overflow-x-auto">
-              <table class="w-full min-w-[1160px] text-left text-sm">
+              <table class="w-full min-w-[1420px] text-left text-sm">
                 <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] uppercase tracking-wider text-mist-400">
                   <tr>
                     <th class="px-4 py-3 font-semibold">Order</th>
@@ -1564,23 +1615,63 @@ onMounted(load)
                       </p>
                     </td>
                     <td class="px-4 py-3 text-xs text-mist-300">
-                      <p>{{ order.provider_status || '—' }}</p>
+                      <p :class="order.provider_status === 'SUPERVISED' ? 'font-semibold text-sun-300' : ''">
+                        {{ order.provider_status || '—' }}
+                      </p>
+                      <p v-if="order.provider_status === 'SUPERVISED'" class="text-[11px] text-sun-300/80">Provider manual review</p>
                       <p class="text-mist-500">{{ order.provider_reference || '' }}</p>
+                      <p v-if="order.provider_checked_at" class="mt-0.5 text-[11px] text-mist-500">
+                        Checked {{ formatDateTime(order.provider_checked_at) }}
+                      </p>
                     </td>
                     <td class="px-4 py-3 text-xs" :class="order.customer_refund_state === 'manual' ? 'text-red-300' : 'text-mist-300'">
                       {{ order.customer_refund_state }}
                       <p v-if="order.customer_refund_reference" class="text-mist-500">{{ order.customer_refund_reference }}</p>
                     </td>
                     <td class="px-4 py-3">
-                      <button
-                        v-if="order.status === 'paid'"
-                        type="button"
-                        class="rounded-lg border border-dash-600 px-3 py-1.5 text-xs font-semibold text-mist-200 hover:bg-dash-800"
-                        @click="retryOrder(order.ref)"
-                      >
-                        Retry
-                      </button>
-                      <span v-else class="text-xs text-mist-500">—</span>
+                      <div class="flex min-w-[220px] flex-col gap-2">
+                        <div class="flex items-center gap-1.5">
+                          <select
+                            v-model="orderStatusEdits[order.ref]"
+                            class="rounded-lg border border-dash-600 bg-dash-950 px-2 py-1.5 text-xs text-mist-100"
+                            :aria-label="`Order status for ${order.ref}`"
+                          >
+                            <option v-for="option in ORDER_STATUS_OPTIONS" :key="option" :value="option">
+                              {{ option }}
+                            </option>
+                          </select>
+                          <button
+                            type="button"
+                            class="rounded-lg bg-sun-400 px-2.5 py-1.5 text-xs font-bold text-ink-950 hover:bg-sun-400/80 disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="Boolean(orderActionLoading) || orderStatusEdits[order.ref] === order.status"
+                            :aria-label="`Save order status for ${order.ref}`"
+                            @click="saveOrderStatus(order)"
+                          >
+                            {{ orderActionLoading === `${order.ref}:status` ? 'Saving…' : 'Save' }}
+                          </button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <button
+                            v-if="order.status === 'paid'"
+                            type="button"
+                            class="rounded-lg border border-dash-600 px-2.5 py-1.5 text-xs font-semibold text-mist-200 hover:bg-dash-800 disabled:opacity-50"
+                            :disabled="Boolean(orderActionLoading)"
+                            @click="retryOrder(order.ref)"
+                          >
+                            Retry
+                          </button>
+                          <button
+                            type="button"
+                            class="rounded-lg border border-dash-600 px-2.5 py-1.5 text-xs font-semibold text-mist-200 hover:bg-dash-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            :disabled="Boolean(orderActionLoading) || !order.provider_reference"
+                            :title="order.provider_reference ? 'Ask DataPadi for the latest status' : 'No provider reference yet'"
+                            :aria-label="`Refresh provider status for ${order.ref}`"
+                            @click="refreshOrder(order)"
+                          >
+                            {{ orderActionLoading === `${order.ref}:refresh` ? 'Refreshing…' : 'Refresh provider' }}
+                          </button>
+                        </div>
+                      </div>
                     </td>
                   </tr>
                 </tbody>
