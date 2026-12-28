@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import { api } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 
-// Promo codes drop at 7:00 PM on random days, up to 3 times a week.
+// Promo codes drop at 7:00 PM on Wednesday, Friday and Sunday.
 // Users qualify with at least 3 paid account orders today (UTC).
 export const PROMO_MIN_ORDERS = 3
 

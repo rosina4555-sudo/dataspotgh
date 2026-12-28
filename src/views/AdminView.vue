@@ -2868,7 +2868,7 @@ onMounted(load)
             <section class="dash-card p-5">
               <h2 class="font-display text-lg font-bold text-white">Generate promo code</h2>
               <p class="mt-1 text-sm text-mist-300">
-                Create one code any time. Codes drop at 7:00 PM on random days, up to 3 times a week. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
+                Create one code any time. Codes drop at 7:00 PM on Wednesday, Friday and Sunday. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
               </p>
               <p class="mt-2 text-xs text-mist-400">
                 Users need at least 3 paid account orders today (from 12:00 AM UTC) to qualify. Promo orders do not count.

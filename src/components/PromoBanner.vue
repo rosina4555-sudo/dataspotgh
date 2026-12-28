@@ -52,10 +52,10 @@ const view = computed(() => {
   return {
     live: false,
     qualified: q.qualified,
-    title: afterDrop ? 'Next promo code drops at 7:00 PM' : 'Promo code drops at 7:00 PM tonight',
+    title: afterDrop ? 'Next promo drop: Wed, Fri & Sun at 7:00 PM' : 'Promo codes drop Wed, Fri & Sun at 7:00 PM',
     text: q.qualified
-      ? `You are ready with ${q.orders}/${q.minOrders} paid orders today. Codes drop at 7:00 PM on random days, up to 3 times a week. Watch the channel and redeem fast.`
-      : `Codes drop at 7:00 PM on random days, up to 3 times a week. You have ${q.orders}/${q.minOrders} paid orders today. ${remaining} more paid ${remaining === 1 ? 'order' : 'orders'} to qualify.`,
+      ? `You are ready with ${q.orders}/${q.minOrders} paid orders today. Watch the channel at 7:00 PM and redeem fast.`
+      : `You have ${q.orders}/${q.minOrders} paid orders today. ${remaining} more paid ${remaining === 1 ? 'order' : 'orders'} to qualify.`,
     reward: '',
     orders: q.orders,
     minOrders: q.minOrders,
@@ -162,7 +162,7 @@ onUnmounted(() => {
                 <rect x="3" y="5" width="18" height="16" rx="3" />
                 <path d="M8 3v4M16 3v4M3 10h18" />
               </svg>
-              Up to 3x a week
+              Wed · Fri · Sun
             </span>
           </div>
 
@@ -194,7 +194,7 @@ onUnmounted(() => {
 
           <div v-show="showHow" id="promo-how-it-works" class="promo-how mt-2.5">
             <ul class="space-y-1">
-              <li>Codes drop at 7:00 PM on selected days, up to 3 times a week.</li>
+              <li>Codes drop at 7:00 PM on Wednesday, Friday and Sunday.</li>
               <li>Qualify by placing at least 3 paid orders today (from 12:00 AM).</li>
               <li>Only paid, processing or delivered account orders count. Promo orders do not count.</li>
               <li>One account wins each code. First come, first served.</li>
