@@ -194,8 +194,8 @@ onUnmounted(() => {
 
           <div v-show="showHow" id="promo-how-it-works" class="promo-how mt-2.5">
             <ul class="space-y-1">
-              <li>Codes drop at 7:00 PM on random days, up to 3 times a week. Admin creates each code.</li>
-              <li>To qualify, you need at least 3 paid account orders today (from 12:00 AM).</li>
+              <li>Codes drop at 7:00 PM on selected days, up to 3 times a week.</li>
+              <li>Qualify by placing at least 3 paid orders today (from 12:00 AM).</li>
               <li>Only paid, processing or delivered account orders count. Promo orders do not count.</li>
               <li>One account wins each code. First come, first served.</li>
               <li>Enter the phone number that will get the free data when you redeem.</li>
