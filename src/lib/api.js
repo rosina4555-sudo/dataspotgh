@@ -148,6 +148,13 @@ export const api = {
     return request('/api/account/become-agent', { method: 'POST', token })
   },
 
+  promoStatus(token) {
+    return request('/api/promo/status', { token })
+  },
+  promoRedeem(token, payload) {
+    return request('/api/promo/redeem', { method: 'POST', body: payload, token })
+  },
+
   agentOverview(token) {
     return request('/api/agent/overview', { token })
   },

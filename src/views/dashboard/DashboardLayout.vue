@@ -1,11 +1,14 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import PromoBanner from '@/components/PromoBanner.vue'
+import PromoRedeemWidget from '@/components/PromoRedeemWidget.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
 import { clearSession, getSession, session } from '@/lib/auth'
+import { loadPromoStatus } from '@/lib/promo'
 
 const route = useRoute()
 const router = useRouter()
@@ -109,8 +112,18 @@ watch(drawerOpen, (open) => {
   document.body.style.overflow = open ? 'hidden' : ''
 })
 
+let promoPoll = null
+
+onMounted(() => {
+  loadPromoStatus()
+  promoPoll = window.setInterval(() => {
+    loadPromoStatus({ force: true })
+  }, 60000)
+})
+
 onUnmounted(() => {
   document.body.style.overflow = ''
+  if (promoPoll) window.clearInterval(promoPoll)
 })
 
 function signOut() {
@@ -247,6 +260,7 @@ function signOut() {
       </aside>
 
       <div class="min-w-0">
+        <PromoBanner />
         <div class="mb-5">
           <p class="text-[11px] font-semibold tracking-[0.18em] text-mist-400 uppercase lg:hidden">My account</p>
           <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-white lg:text-[1.7rem]">{{ pageTitle }}</h1>
@@ -301,6 +315,8 @@ function signOut() {
       hint="Updates and offers"
       position-class="right-4 bottom-24 lg:right-6 lg:bottom-6"
     />
+
+    <PromoRedeemWidget />
 
     <Teleport to="body">
       <Transition name="drawer">
