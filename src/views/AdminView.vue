@@ -87,6 +87,14 @@ const adminTabs = [
     paths: ['M4 7.5 12 4l8 3.5-8 3.5z', 'M4 12l8 3.5 8-3.5', 'M4 16.5 12 20l8-3.5'],
   },
   {
+    id: 'promo',
+    label: 'Promo codes',
+    title: 'Promo codes',
+    subtitle: 'Generate daily free-data codes and track who redeemed them.',
+    tile: 'bg-[#3a2f12] text-[#ffc44d]',
+    paths: ['M4 7h16v10H4z', 'M8 7v10', 'M16 7v10', 'M11 11h2'],
+  },
+  {
     id: 'profile',
     label: 'Profile',
     title: 'Profile',
@@ -166,6 +174,103 @@ const refundFilters = reactive({ ...FILTER_DEFAULTS.refunds })
 const storeFilters = reactive({ ...FILTER_DEFAULTS.stores })
 const agentFilters = reactive({ ...FILTER_DEFAULTS.agents })
 const withdrawalFilters = reactive({ ...FILTER_DEFAULTS.withdrawals })
+
+const promoCodes = ref([])
+const promoBundles = ref([])
+const promoStatusFilter = ref('all')
+const promoSaving = ref(false)
+const promoActionLoading = ref('')
+const latestPromoCode = ref(null)
+const copiedPromoCode = ref('')
+const promoForm = reactive({
+  round: 'morning',
+  roundDate: todayInputDate(),
+  network: 'any',
+  bundleSize: '',
+  expiresAt: defaultPromoExpires('morning'),
+})
+
+const PROMO_STATUS = {
+  active: { label: 'Active', pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' },
+  redeemed: { label: 'Redeemed', pillClass: 'bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/40' },
+  expired: { label: 'Expired', pillClass: 'bg-dash-800 text-mist-300 ring-1 ring-dash-600' },
+  cancelled: { label: 'Cancelled', pillClass: 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40' },
+}
+
+function promoStatusInfo(status) {
+  return PROMO_STATUS[status] ?? PROMO_STATUS.active
+}
+
+function todayInputDate() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function defaultPromoExpires(round) {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const time = round === 'morning' ? '18:00' : '23:59'
+  let target = new Date(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}:00`)
+  if (target.getTime() <= Date.now()) {
+    target = new Date(target.getTime() + 24 * 60 * 60 * 1000)
+  }
+  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`
+}
+
+const activePromoBundles = computed(() =>
+  promoBundles.value.filter(
+    (bundle) =>
+      bundle.active &&
+      bundle.provider_sellable &&
+      bundle.network !== 'afa' &&
+      bundle.size !== 'Registration',
+  ),
+)
+
+const promoNetworkOptions = computed(() => {
+  const found = [...new Set(activePromoBundles.value.map((bundle) => bundle.network))]
+  const order = ['mtn', 'mtn-express', 'telecel', 'airtel', 'mashup']
+  const networks = order.filter((network) => found.includes(network))
+  return [{ value: 'any', label: 'Any network' }, ...networks.map((network) => ({ value: network, label: NETWORK_LABELS[network] ?? network.toUpperCase() }))]
+})
+
+const promoSizeChoices = computed(() => {
+  const allowed = promoForm.network === 'any'
+    ? activePromoBundles.value
+    : activePromoBundles.value.filter((bundle) => bundle.network === promoForm.network)
+  const sizes = [...new Set(allowed.map((bundle) => bundle.size))]
+  return sizes.sort((a, b) => parseFloat(a) - parseFloat(b))
+})
+
+watch(
+  () => promoForm.network,
+  () => {
+    if (!promoSizeChoices.value.includes(promoForm.bundleSize)) {
+      promoForm.bundleSize = promoSizeChoices.value[0] ?? ''
+    }
+  },
+)
+
+watch(
+  () => promoForm.round,
+  (round) => {
+    promoForm.expiresAt = defaultPromoExpires(round)
+  },
+)
+
+const filteredPromoCodes = computed(() => {
+  if (promoStatusFilter.value === 'all') return promoCodes.value
+  return promoCodes.value.filter((promo) => promo.status === promoStatusFilter.value)
+})
+
+const promoCounts = computed(() => {
+  const counts = { active: 0, redeemed: 0, expired: 0, cancelled: 0 }
+  for (const promo of promoCodes.value) {
+    if (counts[promo.status] !== undefined) counts[promo.status] += 1
+  }
+  return counts
+})
 
 const REFUND_STATUS = {
   queued: { label: 'Queued', pillClass: 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' },
@@ -399,6 +504,17 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'packages') {
       result = await api.adminPackages(session.token, pageNumber, 10, packageFilters)
       data.value.packages = result.packages ?? []
+    } else if (tab === 'promo') {
+      const [promoResult, bundleResult] = await Promise.all([
+        api.adminPromoCodes(session.token, 'all'),
+        api.adminBundles(session.token, 1, 100, { search: '', network: 'all', visibility: 'all' }),
+      ])
+      promoCodes.value = promoResult.promo_codes ?? []
+      promoBundles.value = bundleResult.bundles ?? []
+      if (!promoSizeChoices.value.includes(promoForm.bundleSize)) {
+        promoForm.bundleSize = promoSizeChoices.value[0] ?? ''
+      }
+      return
     } else {
       return
     }
@@ -504,6 +620,74 @@ async function load() {
     }
   } finally {
     loading.value = false
+  }
+}
+
+async function createPromoCode() {
+  const session = getSession()
+  if (!session) return
+  actionError.value = ''
+  actionSuccess.value = ''
+  if (!promoForm.roundDate) {
+    actionError.value = 'Choose the round date.'
+    return
+  }
+  if (!promoForm.bundleSize) {
+    actionError.value = 'Choose a bundle size for the reward.'
+    return
+  }
+  if (!promoForm.expiresAt) {
+    actionError.value = 'Choose when the promo code expires.'
+    return
+  }
+  promoSaving.value = true
+  try {
+    const result = await api.adminCreatePromoCode(session.token, {
+      round: promoForm.round,
+      round_date: promoForm.roundDate,
+      network: promoForm.network,
+      bundle_size: promoForm.bundleSize,
+      expires_at: `${promoForm.expiresAt.replace('T', ' ')}:00`,
+    })
+    latestPromoCode.value = result.promo_code
+    copiedPromoCode.value = ''
+    actionSuccess.value = `Promo code ${result.promo_code.code} created.`
+    await refreshAfterAction()
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    promoSaving.value = false
+  }
+}
+
+async function cancelPromoCode(promo) {
+  if (!window.confirm(`Cancel promo code ${promo.code}? Users will not be able to redeem it.`)) return
+  const session = getSession()
+  if (!session) return
+  promoActionLoading.value = String(promo.id)
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    await api.adminCancelPromoCode(session.token, promo.id)
+    actionSuccess.value = `Promo code ${promo.code} cancelled.`
+    if (latestPromoCode.value?.id === promo.id) latestPromoCode.value = null
+    await refreshAfterAction()
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    promoActionLoading.value = ''
+  }
+}
+
+async function copyPromoCode(code) {
+  try {
+    await navigator.clipboard.writeText(code)
+    copiedPromoCode.value = code
+    window.setTimeout(() => {
+      if (copiedPromoCode.value === code) copiedPromoCode.value = ''
+    }, 2000)
+  } catch {
+    actionError.value = 'Could not copy the code. Select and copy it instead.'
   }
 }
 
@@ -2677,6 +2861,214 @@ onMounted(load)
               :meta="pagination.packages"
               @change="(page) => goToPage('packages', page)"
             />
+          </div>
+
+          <div v-else-if="activeTab === 'promo'" class="mt-6 space-y-4">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold tracking-[0.16em] text-mist-400 uppercase">Active codes</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-mint-400">{{ promoCounts.active }}</p>
+                <p class="mt-1 text-xs text-mist-400">Ready for users to redeem</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold tracking-[0.16em] text-mist-400 uppercase">Redeemed</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-sky-300">{{ promoCounts.redeemed }}</p>
+                <p class="mt-1 text-xs text-mist-400">Won by a user</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold tracking-[0.16em] text-mist-400 uppercase">Expired</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-white">{{ promoCounts.expired }}</p>
+                <p class="mt-1 text-xs text-mist-400">No winner before expiry</p>
+              </div>
+              <div class="dash-card p-5">
+                <p class="text-[11px] font-semibold tracking-[0.16em] text-mist-400 uppercase">Cancelled</p>
+                <p class="num mt-2 font-display text-2xl font-bold text-red-300">{{ promoCounts.cancelled }}</p>
+                <p class="mt-1 text-xs text-mist-400">Stopped by admin</p>
+              </div>
+            </div>
+
+            <section class="dash-card p-5">
+              <h2 class="font-display text-lg font-bold text-white">Generate promo code</h2>
+              <p class="mt-1 text-sm text-mist-300">
+                Create one code for a morning or afternoon round. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
+              </p>
+              <p class="mt-2 text-xs text-mist-400">
+                Morning: at least 3 paid account orders from 12:00 AM to 12:00 PM. Afternoon: at least 5 paid account orders from 12:00 PM to 6:00 PM. Morning orders do not count for afternoon. Promo orders do not count.
+              </p>
+
+              <form class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" @submit.prevent="createPromoCode">
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Round</span>
+                  <select v-model="promoForm.round" class="field" aria-label="Promo round">
+                    <option value="morning">Morning</option>
+                    <option value="afternoon">Afternoon</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Round date</span>
+                  <input v-model="promoForm.roundDate" type="date" class="field" aria-label="Promo round date" />
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Network</span>
+                  <select v-model="promoForm.network" class="field" aria-label="Reward network">
+                    <option v-for="option in promoNetworkOptions" :key="option.value" :value="option.value">
+                      {{ option.label }}
+                    </option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Bundle size</span>
+                  <select v-model="promoForm.bundleSize" class="field" aria-label="Reward bundle size" :disabled="promoSizeChoices.length === 0">
+                    <option v-if="promoSizeChoices.length === 0" value="">No bundle available</option>
+                    <option v-for="size in promoSizeChoices" :key="size" :value="size">{{ size }}</option>
+                  </select>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Expires</span>
+                  <input v-model="promoForm.expiresAt" type="datetime-local" class="field" aria-label="Promo expiry" />
+                </label>
+                <div class="sm:col-span-2 lg:col-span-5">
+                  <button
+                    type="submit"
+                    class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
+                    :disabled="promoSaving || promoSizeChoices.length === 0"
+                  >
+                    <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    {{ promoSaving ? 'Generating…' : 'Generate promo code' }}
+                  </button>
+                </div>
+              </form>
+
+              <div
+                v-if="latestPromoCode"
+                class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sun-400/40 bg-sun-400/10 px-4 py-3"
+              >
+                <div class="min-w-0">
+                  <p class="text-[10px] font-semibold tracking-[0.16em] text-sun-300 uppercase">New code for the channel</p>
+                  <p class="mt-1 font-display text-xl font-bold tracking-wider text-white">{{ latestPromoCode.code }}</p>
+                  <p class="mt-1 text-xs text-mist-300">
+                    {{ latestPromoCode.round === 'morning' ? 'Morning' : 'Afternoon' }} round · {{ latestPromoCode.reward_label }} · expires {{ formatDateTime(latestPromoCode.expires_at) }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="inline-flex shrink-0 items-center gap-2 rounded-xl border border-sun-400/50 bg-sun-400/15 px-4 py-2.5 text-xs font-bold text-sun-200 transition-colors duration-150 hover:bg-sun-400/25"
+                  @click="copyPromoCode(latestPromoCode.code)"
+                >
+                  {{ copiedPromoCode === latestPromoCode.code ? 'Copied' : 'Copy code' }}
+                </button>
+              </div>
+            </section>
+
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">Promo codes</h2>
+                  <p class="mt-1 text-sm text-mist-300">Track code status, the winner, and the free order.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="filter in [
+                      { value: 'all', label: 'All' },
+                      { value: 'active', label: 'Active' },
+                      { value: 'redeemed', label: 'Redeemed' },
+                      { value: 'expired', label: 'Expired' },
+                      { value: 'cancelled', label: 'Cancelled' },
+                    ]"
+                    :key="filter.value"
+                    type="button"
+                    class="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors duration-150"
+                    :class="promoStatusFilter === filter.value ? 'bg-sun-400 font-bold text-ink-950' : 'border border-dash-700 bg-dash-900 text-mist-200 hover:bg-dash-800'"
+                    @click="promoStatusFilter = filter.value"
+                  >
+                    {{ filter.label }}
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="listLoading" class="mt-4 rounded-xl border border-dash-700 bg-dash-900/60 p-6 text-center text-sm text-mist-300">
+                Loading promo codes…
+              </div>
+              <div v-else-if="filteredPromoCodes.length === 0" class="mt-4 rounded-xl border border-dash-700 bg-dash-900/60 p-6 text-center text-sm text-mist-300">
+                No promo codes match this filter.
+              </div>
+              <div v-else class="mt-4 overflow-x-auto rounded-xl border border-dash-700/70">
+                <table class="w-full min-w-[1120px] text-left text-sm">
+                  <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] tracking-wider text-mist-400 uppercase">
+                    <tr>
+                      <th class="px-4 py-3 font-semibold">Code</th>
+                      <th class="px-4 py-3 font-semibold">Round</th>
+                      <th class="px-4 py-3 font-semibold">Reward</th>
+                      <th class="px-4 py-3 font-semibold">Expires</th>
+                      <th class="px-4 py-3 font-semibold">Status</th>
+                      <th class="px-4 py-3 font-semibold">Winner</th>
+                      <th class="px-4 py-3 font-semibold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-dash-700/50">
+                    <tr v-for="promo in filteredPromoCodes" :key="promo.id" class="transition-colors hover:bg-dash-850/40">
+                      <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                          <span class="num font-display font-bold tracking-wider text-white">{{ promo.code }}</span>
+                          <button
+                            type="button"
+                            class="rounded-lg border border-dash-700 px-2 py-1 text-[10px] font-semibold text-mist-300 transition-colors duration-150 hover:border-sun-400/60 hover:text-sun-200"
+                            @click="copyPromoCode(promo.code)"
+                          >
+                            {{ copiedPromoCode === promo.code ? 'Copied' : 'Copy' }}
+                          </button>
+                        </div>
+                        <p class="mt-1 text-xs text-mist-500">Created {{ formatDateTime(promo.created_at) }}</p>
+                      </td>
+                      <td class="px-4 py-3 text-mist-200">
+                        <p class="font-semibold text-white">{{ promo.round === 'morning' ? 'Morning' : 'Afternoon' }}</p>
+                        <p class="mt-0.5 text-xs text-mist-400">{{ promo.round_date }} · needs {{ promo.min_orders }} orders</p>
+                      </td>
+                      <td class="px-4 py-3 text-mist-200">
+                        <p class="font-semibold text-white">{{ promo.reward_label }}</p>
+                        <p class="mt-0.5 text-xs text-mist-400">{{ promo.network_label }} · {{ promo.bundle_size }}</p>
+                      </td>
+                      <td class="num px-4 py-3 text-mist-200">{{ formatDateTime(promo.expires_at) }}</td>
+                      <td class="px-4 py-3">
+                        <span
+                          class="inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                          :class="promoStatusInfo(promo.status).pillClass"
+                        >
+                          {{ promoStatusInfo(promo.status).label }}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-mist-200">
+                        <template v-if="promo.redeemed">
+                          <p class="font-semibold text-white">{{ promo.redeemed.name || 'User' }}</p>
+                          <p class="text-xs text-mist-300">{{ promo.redeemed.email }}</p>
+                          <p class="num mt-0.5 text-xs text-mist-400">{{ promo.redeemed.recipient_phone }} · {{ promo.redeemed.network_label }}</p>
+                          <p class="mt-0.5 text-xs text-mist-400">
+                            {{ promo.redeemed.order_ref }} · {{ promo.redeemed.order_status }}
+                            <template v-if="promo.redeemed.delivered_at"> · delivered {{ formatDateTime(promo.redeemed.delivered_at) }}</template>
+                          </p>
+                          <p class="mt-0.5 text-xs text-mist-500">Redeemed {{ formatDateTime(promo.redeemed.at) }}</p>
+                        </template>
+                        <span v-else class="text-mist-500">—</span>
+                      </td>
+                      <td class="px-4 py-3">
+                        <button
+                          v-if="promo.status === 'active'"
+                          type="button"
+                          class="rounded-xl border border-red-400/50 bg-red-400/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors duration-150 hover:bg-red-400/20 disabled:opacity-60"
+                          :disabled="promoActionLoading === String(promo.id)"
+                          @click="cancelPromoCode(promo)"
+                        >
+                          {{ promoActionLoading === String(promo.id) ? 'Cancelling…' : 'Cancel' }}
+                        </button>
+                        <span v-else class="text-mist-500">—</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
 
           <div v-else-if="activeTab === 'profile'" class="mt-6">

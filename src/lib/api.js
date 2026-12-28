@@ -284,4 +284,13 @@ export const api = {
   adminRejectWithdrawal(token, id, payload = {}) {
     return request(`/api/admin/withdrawals/${encodeURIComponent(id)}/reject`, { method: 'POST', body: payload, token })
   },
+  adminPromoCodes(token, status = 'all') {
+    return request(`/api/admin/promo-codes?status=${encodeURIComponent(status)}`, { token })
+  },
+  adminCreatePromoCode(token, payload) {
+    return request('/api/admin/promo-codes', { method: 'POST', body: payload, token })
+  },
+  adminCancelPromoCode(token, id) {
+    return request(`/api/admin/promo-codes/${encodeURIComponent(id)}/cancel`, { method: 'POST', token })
+  },
 }
