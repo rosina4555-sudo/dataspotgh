@@ -183,11 +183,9 @@ const promoActionLoading = ref('')
 const latestPromoCode = ref(null)
 const copiedPromoCode = ref('')
 const promoForm = reactive({
-  round: 'morning',
-  roundDate: todayInputDate(),
   network: 'any',
   bundleSize: '',
-  expiresAt: defaultPromoExpires('morning'),
+  expiresAt: defaultPromoExpires(),
 })
 
 const PROMO_STATUS = {
@@ -201,17 +199,10 @@ function promoStatusInfo(status) {
   return PROMO_STATUS[status] ?? PROMO_STATUS.active
 }
 
-function todayInputDate() {
+function defaultPromoExpires() {
   const d = new Date()
   const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-function defaultPromoExpires(round) {
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  const time = round === 'morning' ? '18:00' : '23:59'
-  let target = new Date(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${time}:00`)
+  let target = new Date(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T23:59:00`)
   if (target.getTime() <= Date.now()) {
     target = new Date(target.getTime() + 24 * 60 * 60 * 1000)
   }
@@ -249,13 +240,6 @@ watch(
     if (!promoSizeChoices.value.includes(promoForm.bundleSize)) {
       promoForm.bundleSize = promoSizeChoices.value[0] ?? ''
     }
-  },
-)
-
-watch(
-  () => promoForm.round,
-  (round) => {
-    promoForm.expiresAt = defaultPromoExpires(round)
   },
 )
 
@@ -628,10 +612,6 @@ async function createPromoCode() {
   if (!session) return
   actionError.value = ''
   actionSuccess.value = ''
-  if (!promoForm.roundDate) {
-    actionError.value = 'Choose the round date.'
-    return
-  }
   if (!promoForm.bundleSize) {
     actionError.value = 'Choose a bundle size for the reward.'
     return
@@ -643,8 +623,6 @@ async function createPromoCode() {
   promoSaving.value = true
   try {
     const result = await api.adminCreatePromoCode(session.token, {
-      round: promoForm.round,
-      round_date: promoForm.roundDate,
       network: promoForm.network,
       bundle_size: promoForm.bundleSize,
       expires_at: `${promoForm.expiresAt.replace('T', ' ')}:00`,
@@ -2890,24 +2868,13 @@ onMounted(load)
             <section class="dash-card p-5">
               <h2 class="font-display text-lg font-bold text-white">Generate promo code</h2>
               <p class="mt-1 text-sm text-mist-300">
-                Create one code for a morning or afternoon round. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
+                Create one code any time. Codes drop at 7:00 PM on random days, up to 3 times a week. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
               </p>
               <p class="mt-2 text-xs text-mist-400">
-                Morning: at least 3 paid account orders from 12:00 AM to 12:00 PM. Afternoon: at least 5 paid account orders from 12:00 PM to 6:00 PM. Morning orders do not count for afternoon. Promo orders do not count.
+                Users need at least 3 paid account orders today (from 12:00 AM UTC) to qualify. Promo orders do not count.
               </p>
 
-              <form class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" @submit.prevent="createPromoCode">
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Round</span>
-                  <select v-model="promoForm.round" class="field" aria-label="Promo round">
-                    <option value="morning">Morning</option>
-                    <option value="afternoon">Afternoon</option>
-                  </select>
-                </label>
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Round date</span>
-                  <input v-model="promoForm.roundDate" type="date" class="field" aria-label="Promo round date" />
-                </label>
+              <form class="mt-4 grid gap-3 sm:grid-cols-3" @submit.prevent="createPromoCode">
                 <label class="block">
                   <span class="mb-1.5 block text-xs font-semibold text-mist-300">Network</span>
                   <select v-model="promoForm.network" class="field" aria-label="Reward network">
@@ -2927,7 +2894,7 @@ onMounted(load)
                   <span class="mb-1.5 block text-xs font-semibold text-mist-300">Expires</span>
                   <input v-model="promoForm.expiresAt" type="datetime-local" class="field" aria-label="Promo expiry" />
                 </label>
-                <div class="sm:col-span-2 lg:col-span-5">
+                <div class="sm:col-span-3">
                   <button
                     type="submit"
                     class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
@@ -2949,7 +2916,7 @@ onMounted(load)
                   <p class="text-[10px] font-semibold tracking-[0.16em] text-sun-300 uppercase">New code for the channel</p>
                   <p class="mt-1 font-display text-xl font-bold tracking-wider text-white">{{ latestPromoCode.code }}</p>
                   <p class="mt-1 text-xs text-mist-300">
-                    {{ latestPromoCode.round === 'morning' ? 'Morning' : 'Afternoon' }} round · {{ latestPromoCode.reward_label }} · expires {{ formatDateTime(latestPromoCode.expires_at) }}
+                    {{ latestPromoCode.reward_label }} · expires {{ formatDateTime(latestPromoCode.expires_at) }}
                   </p>
                 </div>
                 <button
@@ -2999,7 +2966,6 @@ onMounted(load)
                   <thead class="border-b border-dash-700/70 bg-dash-950/40 text-[11px] tracking-wider text-mist-400 uppercase">
                     <tr>
                       <th class="px-4 py-3 font-semibold">Code</th>
-                      <th class="px-4 py-3 font-semibold">Round</th>
                       <th class="px-4 py-3 font-semibold">Reward</th>
                       <th class="px-4 py-3 font-semibold">Expires</th>
                       <th class="px-4 py-3 font-semibold">Status</th>
@@ -3023,12 +2989,8 @@ onMounted(load)
                         <p class="mt-1 text-xs text-mist-500">Created {{ formatDateTime(promo.created_at) }}</p>
                       </td>
                       <td class="px-4 py-3 text-mist-200">
-                        <p class="font-semibold text-white">{{ promo.round === 'morning' ? 'Morning' : 'Afternoon' }}</p>
-                        <p class="mt-0.5 text-xs text-mist-400">{{ promo.round_date }} · needs {{ promo.min_orders }} orders</p>
-                      </td>
-                      <td class="px-4 py-3 text-mist-200">
                         <p class="font-semibold text-white">{{ promo.reward_label }}</p>
-                        <p class="mt-0.5 text-xs text-mist-400">{{ promo.network_label }} · {{ promo.bundle_size }}</p>
+                        <p class="mt-0.5 text-xs text-mist-400">{{ promo.network_label }} · {{ promo.bundle_size }} · needs {{ promo.min_orders }} orders today</p>
                       </td>
                       <td class="num px-4 py-3 text-mist-200">{{ formatDateTime(promo.expires_at) }}</td>
                       <td class="px-4 py-3">

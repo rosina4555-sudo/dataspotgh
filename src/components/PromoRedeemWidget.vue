@@ -9,7 +9,6 @@ import {
   loadPromoStatus,
   openPromoRedeem,
   promoState,
-  roundLabel,
 } from '@/lib/promo'
 
 const code = ref('')
@@ -235,11 +234,11 @@ onUnmounted(() => {
 
             <div v-if="bestCode" class="mt-4 rounded-xl border border-ink-700 bg-ink-850 p-3.5">
               <p class="text-[10px] font-bold tracking-[0.14em] text-sun-400 uppercase">
-                {{ roundLabel(bestCode.round) }} code is live
+                Promo code is live
               </p>
               <p class="mt-1 text-sm font-bold text-mist-50">{{ bestCode.rewardLabel }}</p>
               <p class="mt-1 text-xs text-mist-300">
-                You qualify with {{ bestCode.orders }}/{{ bestCode.minOrders }} paid orders. First come, first served.
+                You qualify with {{ bestCode.orders }}/{{ bestCode.minOrders }} paid orders today. First come, first served.
               </p>
             </div>
 

@@ -2,7 +2,11 @@ import { reactive } from 'vue'
 import { api } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 
-// Shared daily promo state for the dashboard banner, floating button and dialog.
+// Promo codes drop at 7:00 PM on random days, up to 3 times a week.
+// Users qualify with at least 3 paid account orders today (UTC).
+export const PROMO_MIN_ORDERS = 3
+
+// Shared promo state for the dashboard banner, floating button and dialog.
 export const promoState = reactive({
   loading: false,
   loaded: false,
@@ -11,24 +15,10 @@ export const promoState = reactive({
   redeemOpen: false,
 })
 
-const ROUND_WINDOWS = {
-  morning: { label: '12:00 AM – 12:00 PM', startLabel: '12:00 PM' },
-  afternoon: { label: '12:00 PM – 6:00 PM', startLabel: '6:00 PM' },
+export function qualificationOf(data) {
+  return data?.qualification ?? null
 }
 
-export function roundLabel(round) {
-  return round === 'morning' ? 'Morning' : 'Afternoon'
-}
-
-export function roundWindowLabel(round) {
-  return ROUND_WINDOWS[round]?.label ?? ''
-}
-
-export function roundStartLabel(round) {
-  return ROUND_WINDOWS[round]?.startLabel ?? ''
-}
-
-// Promo rounds use UTC times. The backend windows are 00:00-12:00 and 12:00-18:00 UTC.
 export function utcMinutesNow(date = new Date()) {
   return date.getUTCHours() * 60 + date.getUTCMinutes()
 }
