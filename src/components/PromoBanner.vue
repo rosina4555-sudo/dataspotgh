@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { WHATSAPP_CHANNEL_URL } from '@/lib/whatsapp'
 import {
   activeCodesOf,
+  dropDaysPhrase,
+  dropDaysShort,
   loadPromoStatus,
   minutesLeft,
   openPromoRedeem,
@@ -23,6 +25,9 @@ const data = computed(() => promoState.data)
 const activeCode = computed(() => pickActiveCode(data.value))
 const qualification = computed(() => qualificationOf(data.value))
 const hasQualifiedCode = computed(() => activeCodesOf(data.value).some((code) => code.qualified))
+const days = computed(() => data.value?.schedule?.days)
+const daysPhrase = computed(() => dropDaysPhrase(days.value))
+const daysChip = computed(() => dropDaysShort(days.value))
 
 const view = computed(() => {
   const code = activeCode.value
@@ -52,7 +57,9 @@ const view = computed(() => {
   return {
     live: false,
     qualified: q.qualified,
-    title: afterDrop ? 'Next promo drop: Wed, Fri & Sun at 7:00 PM' : 'Promo codes drop Wed, Fri & Sun at 7:00 PM',
+    title: afterDrop
+      ? `Next promo code drops ${daysPhrase.value} at 7:00 PM`
+      : `Promo codes drop ${daysPhrase.value} at 7:00 PM`,
     text: q.qualified
       ? `You are ready with ${q.orders}/${q.minOrders} paid orders today. Watch the channel at 7:00 PM and redeem fast.`
       : `You have ${q.orders}/${q.minOrders} paid orders today. ${remaining} more paid ${remaining === 1 ? 'order' : 'orders'} to qualify.`,
@@ -162,7 +169,7 @@ onUnmounted(() => {
                 <rect x="3" y="5" width="18" height="16" rx="3" />
                 <path d="M8 3v4M16 3v4M3 10h18" />
               </svg>
-              Wed · Fri · Sun
+              {{ daysChip }}
             </span>
           </div>
 
@@ -194,7 +201,7 @@ onUnmounted(() => {
 
           <div v-show="showHow" id="promo-how-it-works" class="promo-how mt-2.5">
             <ul class="space-y-1">
-              <li>Codes drop at 7:00 PM on Wednesday, Friday and Sunday.</li>
+              <li>Codes drop at 7:00 PM {{ daysPhrase }}.</li>
               <li>Qualify by placing at least 3 paid orders today (from 12:00 AM).</li>
               <li>Only paid, processing or delivered account orders count. Promo orders do not count.</li>
               <li>One account wins each code. First come, first served.</li>

@@ -300,4 +300,7 @@ export const api = {
   adminCancelPromoCode(token, id) {
     return request(`/api/admin/promo-codes/${encodeURIComponent(id)}/cancel`, { method: 'POST', token })
   },
+  adminUpdatePromoSchedule(token, payload) {
+    return request('/api/admin/promo-schedule', { method: 'PUT', body: payload, token })
+  },
 }

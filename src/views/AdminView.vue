@@ -9,6 +9,7 @@ import ProfileView from '@/views/dashboard/ProfileView.vue'
 import { formatDateTime, orderDisplayInfo } from '@/lib/account'
 import { api } from '@/lib/api'
 import { clearSession, getSession } from '@/lib/auth'
+import { PROMO_WEEKDAYS, orderWeekdays, orderedDropDays } from '@/lib/promo'
 
 const route = useRoute()
 const router = useRouter()
@@ -185,8 +186,45 @@ const copiedPromoCode = ref('')
 const promoForm = reactive({
   network: 'any',
   bundleSize: '',
+  kind: 'real',
   expiresAt: defaultPromoExpires(),
 })
+const promoSchedule = reactive({
+  daysPerWeek: 3,
+  days: [3, 5, 0],
+})
+const promoScheduleSaving = ref(false)
+const promoScheduleAllDays = computed(() => Number(promoSchedule.daysPerWeek) >= 7)
+const promoScheduleOrdered = computed(() => orderWeekdays(promoSchedule.days))
+const promoScheduleCount = computed(() => Number(promoSchedule.daysPerWeek) || 1)
+const promoScheduleValid = computed(
+  () => promoScheduleAllDays.value || promoScheduleOrdered.value.length === promoScheduleCount.value,
+)
+
+function changePromoScheduleCount() {
+  const count = Math.min(7, Math.max(1, Number(promoSchedule.daysPerWeek) || 1))
+  promoSchedule.daysPerWeek = count
+  if (count >= 7) {
+    promoSchedule.days = [0, 1, 2, 3, 4, 5, 6]
+    return
+  }
+  const current = orderWeekdays(promoSchedule.days)
+  if (current.length > count) {
+    promoSchedule.days = current.slice(0, count)
+  }
+}
+
+function togglePromoScheduleDay(day) {
+  if (promoScheduleAllDays.value) return
+  const current = orderWeekdays(promoSchedule.days)
+  if (current.includes(day)) {
+    promoSchedule.days = current.filter((item) => item !== day)
+    return
+  }
+  if (current.length < promoScheduleCount.value) {
+    promoSchedule.days = orderWeekdays([...current, day])
+  }
+}
 
 const PROMO_STATUS = {
   active: { label: 'Active', pillClass: 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' },
@@ -495,6 +533,11 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       ])
       promoCodes.value = promoResult.promo_codes ?? []
       promoBundles.value = bundleResult.bundles ?? []
+      if (promoResult.schedule) {
+        const days = orderedDropDays(promoResult.schedule.days)
+        promoSchedule.days = days
+        promoSchedule.daysPerWeek = days.length
+      }
       if (!promoSizeChoices.value.includes(promoForm.bundleSize)) {
         promoForm.bundleSize = promoSizeChoices.value[0] ?? ''
       }
@@ -625,16 +668,47 @@ async function createPromoCode() {
     const result = await api.adminCreatePromoCode(session.token, {
       network: promoForm.network,
       bundle_size: promoForm.bundleSize,
+      kind: promoForm.kind,
       expires_at: `${promoForm.expiresAt.replace('T', ' ')}:00`,
     })
     latestPromoCode.value = result.promo_code
     copiedPromoCode.value = ''
-    actionSuccess.value = `Promo code ${result.promo_code.code} created.`
+    actionSuccess.value = result.promo_code.fake
+      ? `Fake promo code ${result.promo_code.code} created. No user can redeem it.`
+      : `Promo code ${result.promo_code.code} created.`
     await refreshAfterAction()
   } catch (error) {
     actionError.value = error.message
   } finally {
     promoSaving.value = false
+  }
+}
+
+async function savePromoSchedule() {
+  const session = getSession()
+  if (!session) return
+  actionError.value = ''
+  actionSuccess.value = ''
+  const count = promoScheduleCount.value
+  const days = count >= 7 ? [0, 1, 2, 3, 4, 5, 6] : orderWeekdays(promoSchedule.days)
+  if (count < 7 && days.length !== count) {
+    actionError.value = `Choose exactly ${count} ${count === 1 ? 'day' : 'days'} for the drop schedule.`
+    return
+  }
+  promoScheduleSaving.value = true
+  try {
+    const result = await api.adminUpdatePromoSchedule(session.token, {
+      days_per_week: count,
+      days,
+    })
+    const saved = orderedDropDays(result.schedule?.days ?? days)
+    promoSchedule.days = saved
+    promoSchedule.daysPerWeek = saved.length
+    actionSuccess.value = 'Drop schedule saved.'
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    promoScheduleSaving.value = false
   }
 }
 
@@ -2868,7 +2942,7 @@ onMounted(load)
             <section class="dash-card p-5">
               <h2 class="font-display text-lg font-bold text-white">Generate promo code</h2>
               <p class="mt-1 text-sm text-mist-300">
-                Create one code any time. Codes drop at 7:00 PM on Wednesday, Friday and Sunday. The code works for all qualified users, but only the first qualified user who redeems it wins. One code has one use in total.
+                Create one code any time. Codes drop at 7:00 PM on the days set in the drop schedule. For a real code, only the first qualified user who redeems it wins. One code has one use in total.
               </p>
               <p class="mt-2 text-xs text-mist-400">
                 Users need at least 3 paid account orders today (from 12:00 AM UTC) to qualify. Promo orders do not count.
@@ -2895,6 +2969,31 @@ onMounted(load)
                   <input v-model="promoForm.expiresAt" type="datetime-local" class="field" aria-label="Promo expiry" />
                 </label>
                 <div class="sm:col-span-3">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Code type</span>
+                  <div class="grid gap-2 sm:grid-cols-2">
+                    <label
+                      class="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors duration-150"
+                      :class="promoForm.kind === 'real' ? 'border-mint-400/60 bg-mint-400/10' : 'border-dash-700 bg-dash-900/60 hover:bg-dash-850'"
+                    >
+                      <input v-model="promoForm.kind" type="radio" value="real" class="mt-1 accent-emerald-400" />
+                      <span>
+                        <span class="block text-sm font-bold text-white">Real code</span>
+                        <span class="mt-0.5 block text-xs text-mist-300">One qualified user can redeem it and wins free data.</span>
+                      </span>
+                    </label>
+                    <label
+                      class="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors duration-150"
+                      :class="promoForm.kind === 'fake' ? 'border-sun-400/70 bg-sun-400/10' : 'border-dash-700 bg-dash-900/60 hover:bg-dash-850'"
+                    >
+                      <input v-model="promoForm.kind" type="radio" value="fake" class="mt-1 accent-amber-400" />
+                      <span>
+                        <span class="block text-sm font-bold text-white">Fake code</span>
+                        <span class="mt-0.5 block text-xs text-mist-300">No one can redeem it. It still shows as live, and qualified users can try.</span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                <div class="sm:col-span-3">
                   <button
                     type="submit"
                     class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
@@ -2913,7 +3012,13 @@ onMounted(load)
                 class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sun-400/40 bg-sun-400/10 px-4 py-3"
               >
                 <div class="min-w-0">
-                  <p class="text-[10px] font-semibold tracking-[0.16em] text-sun-300 uppercase">New code for the channel</p>
+                  <p class="text-[10px] font-semibold tracking-[0.16em] text-sun-300 uppercase">
+                    New code for the channel
+                    <span
+                      v-if="latestPromoCode.fake"
+                      class="ml-1 rounded-full bg-sun-400/20 px-2 py-0.5 text-[10px] text-sun-200 normal-case"
+                    >Fake</span>
+                  </p>
                   <p class="mt-1 font-display text-xl font-bold tracking-wider text-white">{{ latestPromoCode.code }}</p>
                   <p class="mt-1 text-xs text-mist-300">
                     {{ latestPromoCode.reward_label }} · expires {{ formatDateTime(latestPromoCode.expires_at) }}
@@ -2925,6 +3030,66 @@ onMounted(load)
                   @click="copyPromoCode(latestPromoCode.code)"
                 >
                   {{ copiedPromoCode === latestPromoCode.code ? 'Copied' : 'Copy code' }}
+                </button>
+              </div>
+            </section>
+
+            <section class="dash-card p-5">
+              <h2 class="font-display text-lg font-bold text-white">Drop schedule</h2>
+              <p class="mt-1 text-sm text-mist-300">
+                Choose how many days codes drop each week at 7:00 PM. These days show on the user banner.
+              </p>
+              <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Days per week</span>
+                  <select
+                    v-model.number="promoSchedule.daysPerWeek"
+                    class="field"
+                    aria-label="Drop days per week"
+                    @change="changePromoScheduleCount"
+                  >
+                    <option v-for="count in [1, 2, 3, 4, 5, 6, 7]" :key="count" :value="count">
+                      {{ count }} {{ count === 1 ? 'day' : 'days' }}
+                    </option>
+                  </select>
+                </label>
+                <div class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Drop days</span>
+                  <div v-if="promoScheduleAllDays" class="flex h-[42px] items-center rounded-xl border border-dash-700 bg-dash-900/60 px-3 text-sm text-mist-200">
+                    Every day at 7:00 PM
+                  </div>
+                  <div v-else class="flex flex-wrap gap-1.5">
+                    <button
+                      v-for="day in PROMO_WEEKDAYS"
+                      :key="day.value"
+                      type="button"
+                      class="rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45"
+                      :class="promoScheduleOrdered.includes(day.value) ? 'border-sun-400 bg-sun-400 font-bold text-ink-950' : 'border-dash-700 bg-dash-900 text-mist-200 hover:bg-dash-850'"
+                      :disabled="!promoScheduleOrdered.includes(day.value) && promoScheduleOrdered.length >= promoScheduleCount"
+                      @click="togglePromoScheduleDay(day.value)"
+                    >
+                      {{ day.short }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-2 text-xs text-mist-400">
+                {{
+                  promoScheduleAllDays
+                    ? 'Codes drop every day.'
+                    : promoScheduleValid
+                      ? `Selected ${promoScheduleOrdered.length} of ${promoScheduleCount} days.`
+                      : `Pick ${promoScheduleCount - promoScheduleOrdered.length} more ${promoScheduleCount - promoScheduleOrdered.length === 1 ? 'day' : 'days'}.`
+                }}
+              </p>
+              <div class="mt-4">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
+                  :disabled="promoScheduleSaving || !promoScheduleValid"
+                  @click="savePromoSchedule"
+                >
+                  {{ promoScheduleSaving ? 'Saving…' : 'Save drop schedule' }}
                 </button>
               </div>
             </section>
@@ -2986,7 +3151,13 @@ onMounted(load)
                             {{ copiedPromoCode === promo.code ? 'Copied' : 'Copy' }}
                           </button>
                         </div>
-                        <p class="mt-1 text-xs text-mist-500">Created {{ formatDateTime(promo.created_at) }}</p>
+                        <p class="mt-1 flex items-center gap-2 text-xs text-mist-500">
+                          <span
+                            class="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            :class="promo.kind === 'fake' ? 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40' : 'bg-mint-400/10 text-mint-400 ring-1 ring-mint-400/30'"
+                          >{{ promo.kind === 'fake' ? 'Fake' : 'Real' }}</span>
+                          <span>Created {{ formatDateTime(promo.created_at) }}</span>
+                        </p>
                       </td>
                       <td class="px-4 py-3 text-mist-200">
                         <p class="font-semibold text-white">{{ promo.reward_label }}</p>
