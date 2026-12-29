@@ -1,12 +1,26 @@
 <script setup>
-import { reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { reactive, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { isValidPhone } from '@/lib/orders'
 import { api } from '@/lib/api'
 import { saveSession } from '@/lib/auth'
 
+const route = useRoute()
 const router = useRouter()
-const form = reactive({ name: '', email: '', phone: '', password: '', accountType: 'user' })
+const form = reactive({
+  name: '',
+  email: '',
+  phone: '',
+  password: '',
+  accountType: route.query.type === 'agent' ? 'agent' : 'user',
+})
+
+watch(
+  () => route.query.type,
+  (value) => {
+    if (value === 'agent') form.accountType = 'agent'
+  },
+)
 const errors = reactive({ name: '', email: '', phone: '', password: '' })
 const submitting = ref(false)
 const submitError = ref('')
