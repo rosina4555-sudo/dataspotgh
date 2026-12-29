@@ -113,6 +113,22 @@ const adminTabs = [
   },
 ]
 
+const adminSectionDefs = [
+  { id: 'main', label: 'Main', ids: ['overview'] },
+  { id: 'operations', label: 'Orders & operations', ids: ['orders', 'afa', 'refunds'] },
+  { id: 'catalog', label: 'Catalog', ids: ['bundles', 'packages'] },
+  { id: 'people', label: 'Agents & customers', ids: ['stores', 'withdrawals', 'users'] },
+  { id: 'marketing', label: 'Marketing', ids: ['promo', 'notifications'] },
+  { id: 'account', label: 'Account', ids: ['profile'] },
+]
+const adminSections = adminSectionDefs.map((section) => ({
+  ...section,
+  items: section.ids
+    .map((id) => adminTabs.find((tab) => tab.id === id))
+    .filter(Boolean),
+}))
+const adminTabsOrdered = adminSections.flatMap((section) => section.items)
+
 const initialTab = adminTabs.some((tab) => tab.id === route.query.tab) ? route.query.tab : 'overview'
 
 const FILTER_DEFAULTS = {
@@ -1374,32 +1390,37 @@ onMounted(load)
           </div>
         </div>
 
-        <p class="mt-5 px-2 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Manage</p>
-        <nav class="mt-2 space-y-1">
-          <button
-            v-for="tab in adminTabs"
-            :key="tab.id"
-            type="button"
-            class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold transition-colors duration-150"
-            :class="activeTab === tab.id ? 'bg-dash-800/80 text-white' : 'text-mist-200 hover:bg-dash-850 hover:text-white'"
-            :aria-current="activeTab === tab.id ? 'page' : undefined"
-            @click="selectAdminTab(tab.id)"
-          >
-            <span class="grid size-9 shrink-0 place-items-center rounded-xl" :class="tab.tile">
-              <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
-              </svg>
-            </span>
-            <span class="flex-1">{{ tab.label }}</span>
-            <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
+        <nav class="mt-4 space-y-4" aria-label="Admin sections">
+          <section v-for="section in adminSections" :key="section.id">
+            <p class="px-2 text-[10px] font-bold tracking-[0.2em] text-mist-500 uppercase">{{ section.label }}</p>
+            <div class="mt-1.5 space-y-1">
+              <button
+                v-for="tab in section.items"
+                :key="tab.id"
+                type="button"
+                class="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-semibold transition-colors duration-150"
+                :class="activeTab === tab.id ? 'bg-dash-800/80 text-white ring-1 ring-sun-400/25' : 'text-mist-200 hover:bg-dash-850 hover:text-white'"
+                :aria-current="activeTab === tab.id ? 'page' : undefined"
+                @click="selectAdminTab(tab.id)"
+              >
+                <span class="grid size-9 shrink-0 place-items-center rounded-xl" :class="tab.tile">
+                  <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
+                  </svg>
+                </span>
+                <span class="flex-1">{{ tab.label }}</span>
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </section>
         </nav>
 
+        <div class="mt-4 border-t border-dash-800/80 pt-2">
         <RouterLink
           to="/dashboard"
-          class="mt-5 flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
+          class="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-semibold text-mist-300 transition-colors duration-150 hover:bg-dash-850 hover:text-white"
         >
           <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#17345c] text-[#4da3ff]">
             <svg viewBox="0 0 24 24" class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1423,6 +1444,7 @@ onMounted(load)
           </span>
           Sign out
         </button>
+        </div>
       </aside>
 
       <main class="min-w-0">
@@ -1520,7 +1542,7 @@ onMounted(load)
           <div class="-mx-4 mt-5 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:hidden">
             <div class="flex w-max gap-2">
               <button
-                v-for="tab in adminTabs"
+                v-for="tab in adminTabsOrdered"
                 :key="tab.id"
                 type="button"
                 class="rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors duration-150"
@@ -3576,32 +3598,37 @@ onMounted(load)
                 </div>
               </div>
 
-              <p class="mt-5 px-1 text-[11px] font-semibold tracking-[0.18em] text-mist-500 uppercase">Manage</p>
-              <nav class="mt-1.5 space-y-1">
-                <button
-                  v-for="tab in adminTabs"
-                  :key="tab.id"
-                  type="button"
-                  class="flex w-full items-center gap-3 rounded-2xl px-1 py-2 text-left text-sm font-semibold transition-colors duration-150"
-                  :class="activeTab === tab.id ? 'text-white' : 'text-mist-200 hover:text-white'"
-                  :aria-current="activeTab === tab.id ? 'page' : undefined"
-                  @click="selectAdminTab(tab.id)"
-                >
-                  <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="tab.tile">
-                    <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
-                    </svg>
-                  </span>
-                  <span class="flex-1">{{ tab.label }}</span>
-                  <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
-                </button>
+              <nav class="mt-4 space-y-4" aria-label="Admin sections">
+                <section v-for="section in adminSections" :key="section.id">
+                  <p class="px-1 text-[10px] font-bold tracking-[0.2em] text-mist-500 uppercase">{{ section.label }}</p>
+                  <div class="mt-1.5 space-y-1">
+                    <button
+                      v-for="tab in section.items"
+                      :key="tab.id"
+                      type="button"
+                      class="flex w-full items-center gap-3 rounded-2xl px-1 py-2 text-left text-sm font-semibold transition-colors duration-150"
+                      :class="activeTab === tab.id ? 'text-white' : 'text-mist-200 hover:text-white'"
+                      :aria-current="activeTab === tab.id ? 'page' : undefined"
+                      @click="selectAdminTab(tab.id)"
+                    >
+                      <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="tab.tile">
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path v-for="(d, index) in tab.paths" :key="index" :d="d" />
+                        </svg>
+                      </span>
+                      <span class="flex-1">{{ tab.label }}</span>
+                      <svg viewBox="0 0 24 24" class="size-4 shrink-0 text-mist-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 6l6 6-6 6" />
+                      </svg>
+                    </button>
+                  </div>
+                </section>
               </nav>
 
+              <div class="mt-4 border-t border-dash-700/70 pt-2">
               <RouterLink
                 to="/dashboard"
-                class="mt-4 flex items-center gap-3 rounded-2xl px-1 py-2 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:text-white"
+                class="flex items-center gap-3 rounded-2xl px-1 py-2 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:text-white"
                 @click="mobileMenuOpen = false"
               >
                 <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#17345c] text-[#4da3ff]">
@@ -3626,6 +3653,7 @@ onMounted(load)
                 </span>
                 Sign out
               </button>
+              </div>
             </div>
           </aside>
         </div>
