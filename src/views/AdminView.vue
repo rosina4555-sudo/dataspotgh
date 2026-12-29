@@ -225,7 +225,7 @@ const promoScheduleValid = computed(
   () => promoScheduleAllDays.value || promoScheduleOrdered.value.length === promoScheduleCount.value,
 )
 
-const agentRegistration = reactive({ free: true, price: '' })
+const agentRegistration = reactive({ free: true, price: '', popup_enabled: true })
 const agentRegistrationSaving = ref(false)
 
 const notifications = ref([])
@@ -297,6 +297,7 @@ function fillAgentRegistration(info) {
   const free = Boolean(info?.free ?? true)
   agentRegistration.free = free
   agentRegistration.price = free ? '' : (Number(info?.price) || 0).toFixed(2)
+  agentRegistration.popup_enabled = info?.popup_enabled !== false
 }
 
 function selectAgentRegistrationMode(isFree) {
@@ -327,11 +328,14 @@ async function saveAgentRegistration() {
     const result = await api.adminUpdateAgentRegistration(session.token, {
       free,
       price_pesewas: pricePesewas,
+      popup_enabled: Boolean(agentRegistration.popup_enabled),
     })
     fillAgentRegistration(result.agent_registration)
-    actionSuccess.value = result.agent_registration.free
+    const pricingText = result.agent_registration.free
       ? 'Agent registration is now free.'
       : `Agent registration fee set to GH₵ ${Number(result.agent_registration.price).toFixed(2)}.`
+    const popupText = result.agent_registration.popup_enabled ? 'Seller popup is on.' : 'Seller popup is off.'
+    actionSuccess.value = `${pricingText} ${popupText}`
   } catch (error) {
     actionError.value = error.message
   } finally {
@@ -2689,7 +2693,7 @@ onMounted(load)
                   <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-sun-400">Agent registration</p>
                   <h2 class="mt-1 font-display text-lg font-bold text-white">Free or paid agent accounts</h2>
                   <p class="mt-1 max-w-2xl text-sm text-mist-300">
-                    This sets what new agents and customer upgrades see. Free accounts open at once. Paid accounts complete a one-time Mobile Money payment through Paystack before the agent account is active.
+                    This sets what new agents and customer upgrades see. Free accounts open at once. Paid accounts complete a one-time Mobile Money payment through Paystack before the agent account is active. You can also switch the seller popup on the guest and auth pages on or off.
                   </p>
                 </div>
                 <span
@@ -2737,13 +2741,37 @@ onMounted(load)
                   />
                 </div>
 
+                <div>
+                  <span class="block text-xs font-medium text-mist-300">Seller popup</span>
+                  <div class="mt-1.5 flex rounded-2xl border border-dash-700 bg-dash-950/50 p-1.5" role="group" aria-label="Seller popup visibility">
+                    <button
+                      type="button"
+                      class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-150"
+                      :class="agentRegistration.popup_enabled ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-white'"
+                      :aria-pressed="agentRegistration.popup_enabled"
+                      @click="agentRegistration.popup_enabled = true"
+                    >
+                      On
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-150"
+                      :class="!agentRegistration.popup_enabled ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-white'"
+                      :aria-pressed="!agentRegistration.popup_enabled"
+                      @click="agentRegistration.popup_enabled = false"
+                    >
+                      Off
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
                   :disabled="agentRegistrationSaving"
                   @click="saveAgentRegistration"
                 >
-                  {{ agentRegistrationSaving ? 'Saving…' : 'Save pricing' }}
+                  {{ agentRegistrationSaving ? 'Saving…' : 'Save settings' }}
                 </button>
               </div>
             </section>

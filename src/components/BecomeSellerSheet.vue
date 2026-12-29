@@ -6,8 +6,10 @@ import { getSession } from '@/lib/auth'
 import { formatCedis } from '@/lib/format'
 
 const role = getSession()?.user?.role
-const visible = ref(role !== 'agent' && role !== 'admin')
-const registration = ref({ free: true, price_pesewas: 0, price: 0 })
+const allowed = role !== 'agent' && role !== 'admin'
+const visible = ref(false)
+const registration = ref({ free: true, price_pesewas: 0, price: 0, popup_enabled: true })
+let active = true
 
 const isPaid = computed(() => !registration.value.free && Number(registration.value.price_pesewas) > 0)
 const priceLabel = computed(() => formatCedis(registration.value.price))
@@ -28,6 +30,7 @@ async function loadRegistration() {
         free: Boolean(info.free),
         price_pesewas: Number(info.price_pesewas) || 0,
         price: Number(info.price) || 0,
+        popup_enabled: info.popup_enabled !== false,
       }
     }
   } catch {
@@ -89,14 +92,17 @@ function onKeydown(event) {
   if (event.key === 'Escape') dismiss()
 }
 
-onMounted(() => {
-  loadRegistration()
-  if (!visible.value) return
+onMounted(async () => {
+  if (!allowed) return
+  await loadRegistration()
+  if (!active || registration.value.popup_enabled === false) return
+  visible.value = true
   lockScroll()
   window.addEventListener('keydown', onKeydown)
 })
 
 onUnmounted(() => {
+  active = false
   unlockScroll()
   window.removeEventListener('keydown', onKeydown)
 })
