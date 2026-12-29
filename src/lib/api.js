@@ -72,6 +72,9 @@ export const api = {
   notifications() {
     return request('/api/notifications')
   },
+  agentRegistration() {
+    return request('/api/agent-registration')
+  },
   createOrder(payload) {
     return request('/api/orders', { method: 'POST', body: payload })
   },
@@ -103,6 +106,9 @@ export const api = {
   },
   signup(payload) {
     return request('/api/auth/signup', { method: 'POST', body: payload })
+  },
+  verifyAgentSignup(reference) {
+    return request('/api/auth/agent-signup/verify', { method: 'POST', body: { reference } })
   },
   me(token) {
     return request('/api/auth/me', { token })
@@ -149,6 +155,13 @@ export const api = {
   },
   accountBecomeAgent(token) {
     return request('/api/account/become-agent', { method: 'POST', token })
+  },
+  accountVerifyAgentUpgrade(token, reference) {
+    return request('/api/account/become-agent/verify', {
+      method: 'POST',
+      body: { reference },
+      token,
+    })
   },
 
   promoStatus(token) {
@@ -305,6 +318,12 @@ export const api = {
   },
   adminUpdatePromoSchedule(token, payload) {
     return request('/api/admin/promo-schedule', { method: 'PUT', body: payload, token })
+  },
+  adminAgentRegistration(token) {
+    return request('/api/admin/agent-registration', { token })
+  },
+  adminUpdateAgentRegistration(token, payload) {
+    return request('/api/admin/agent-registration', { method: 'PUT', body: payload, token })
   },
   adminNotifications(token) {
     return request('/api/admin/notifications', { token })

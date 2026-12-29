@@ -225,6 +225,9 @@ const promoScheduleValid = computed(
   () => promoScheduleAllDays.value || promoScheduleOrdered.value.length === promoScheduleCount.value,
 )
 
+const agentRegistration = reactive({ free: true, price: '' })
+const agentRegistrationSaving = ref(false)
+
 const notifications = ref([])
 const notificationSaving = ref(false)
 const notificationActionLoading = ref('')
@@ -288,6 +291,52 @@ function notificationStatusClass(status) {
   if (status === 'active') return 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
   if (status === 'expired') return 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40'
   return 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'
+}
+
+function fillAgentRegistration(info) {
+  const free = Boolean(info?.free ?? true)
+  agentRegistration.free = free
+  agentRegistration.price = free ? '' : (Number(info?.price) || 0).toFixed(2)
+}
+
+function selectAgentRegistrationMode(isFree) {
+  agentRegistration.free = isFree
+  if (!isFree && !(Number(agentRegistration.price) > 0)) {
+    agentRegistration.price = ''
+  }
+}
+
+async function saveAgentRegistration() {
+  const session = getSession()
+  if (!session) return
+  actionError.value = ''
+  actionSuccess.value = ''
+  const free = Boolean(agentRegistration.free)
+  let pricePesewas = 0
+  if (!free) {
+    const price = Number(agentRegistration.price)
+    if (!Number.isFinite(price) || price < 1 || price > 100000) {
+      actionError.value = 'Set an agent registration price between GHS 1.00 and GHS 100,000.00.'
+      return
+    }
+    pricePesewas = Math.round(price * 100)
+  }
+
+  agentRegistrationSaving.value = true
+  try {
+    const result = await api.adminUpdateAgentRegistration(session.token, {
+      free,
+      price_pesewas: pricePesewas,
+    })
+    fillAgentRegistration(result.agent_registration)
+    actionSuccess.value = result.agent_registration.free
+      ? 'Agent registration is now free.'
+      : `Agent registration fee set to GH₵ ${Number(result.agent_registration.price).toFixed(2)}.`
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    agentRegistrationSaving.value = false
+  }
 }
 
 async function saveNotification() {
@@ -676,12 +725,14 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
       data.value.users = result.users ?? []
       userCounts.value = result.counts ?? userCounts.value
     } else if (tab === 'stores') {
-      const [storesResult, agentsResult] = await Promise.all([
+      const [storesResult, agentsResult, registrationResult] = await Promise.all([
         api.adminStores(session.token, pageNumber, 10, storeFilters),
         api.adminAgents(session.token, 1, 100, agentFilters),
+        api.adminAgentRegistration(session.token),
       ])
       data.value.stores = storesResult.stores ?? []
       data.value.agents = agentsResult.agents ?? []
+      fillAgentRegistration(registrationResult.agent_registration)
       pagination.stores = storesResult.pagination ?? null
       pages.stores = storesResult.pagination?.page ?? pageNumber
       return
@@ -2631,6 +2682,71 @@ onMounted(load)
                 <p class="num mt-1 text-xs text-mist-400">{{ data.stats.failed_withdrawals || 0 }} failed</p>
               </div>
             </div>
+
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-sun-400">Agent registration</p>
+                  <h2 class="mt-1 font-display text-lg font-bold text-white">Free or paid agent accounts</h2>
+                  <p class="mt-1 max-w-2xl text-sm text-mist-300">
+                    This sets what new agents and customer upgrades see. Free accounts open at once. Paid accounts complete a one-time Mobile Money payment through Paystack before the agent account is active.
+                  </p>
+                </div>
+                <span
+                  class="inline-flex rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap"
+                  :class="agentRegistration.free ? 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40' : 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40'"
+                >
+                  {{ agentRegistration.free ? 'Free to join' : `Paid · GHS ${Number(agentRegistration.price || 0).toFixed(2)}` }}
+                </span>
+              </div>
+
+              <div class="mt-4 flex flex-wrap items-end gap-4">
+                <div class="grid grid-cols-2 gap-2 rounded-2xl border border-dash-700 bg-dash-950/50 p-1.5" role="group" aria-label="Agent registration pricing">
+                  <button
+                    type="button"
+                    class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-150"
+                    :class="agentRegistration.free ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-white'"
+                    :aria-pressed="agentRegistration.free"
+                    @click="selectAgentRegistrationMode(true)"
+                  >
+                    Free
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-150"
+                    :class="!agentRegistration.free ? 'bg-sun-400 text-ink-950' : 'text-mist-300 hover:text-white'"
+                    :aria-pressed="!agentRegistration.free"
+                    @click="selectAgentRegistrationMode(false)"
+                  >
+                    Paid
+                  </button>
+                </div>
+
+                <div v-if="!agentRegistration.free" class="w-full sm:w-52">
+                  <label for="agent-registration-price" class="block text-xs font-medium text-mist-300">Price (GHS)</label>
+                  <input
+                    id="agent-registration-price"
+                    v-model="agentRegistration.price"
+                    type="number"
+                    min="1"
+                    max="100000"
+                    step="0.01"
+                    inputmode="decimal"
+                    class="field num mt-1.5"
+                    placeholder="e.g. 20.00"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  class="rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
+                  :disabled="agentRegistrationSaving"
+                  @click="saveAgentRegistration"
+                >
+                  {{ agentRegistrationSaving ? 'Saving…' : 'Save pricing' }}
+                </button>
+              </div>
+            </section>
 
             <AdminFilterPanel
               title="Filter stores"

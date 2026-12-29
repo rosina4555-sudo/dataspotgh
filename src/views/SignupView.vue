@@ -1,9 +1,11 @@
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { isValidPhone } from '@/lib/orders'
 import { api } from '@/lib/api'
 import { saveSession } from '@/lib/auth'
+import { formatCedis } from '@/lib/format'
+import { openPaystackPopup } from '@/lib/paystack'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +27,8 @@ const errors = reactive({ name: '', email: '', phone: '', password: '' })
 const submitting = ref(false)
 const submitError = ref('')
 const done = ref(false)
+const payment = ref(null)
+let popupHandle = null
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -39,7 +43,7 @@ function validate() {
 }
 
 async function submit() {
-  if (submitting.value) return
+  if (submitting.value || payment.value) return
   if (!validate()) return
   submitting.value = true
   submitError.value = ''
@@ -51,6 +55,10 @@ async function submit() {
       password: form.password,
       account_type: form.accountType,
     })
+    if (session.requires_payment && session.registration) {
+      startAgentPayment(session.registration)
+      return
+    }
     saveSession(session)
     form.password = ''
     await router.push('/dashboard')
@@ -60,6 +68,131 @@ async function submit() {
     submitting.value = false
   }
 }
+
+function closePopup() {
+  popupHandle?.cancel()
+  popupHandle = null
+}
+
+function startAgentPayment(registration) {
+  closePopup()
+  payment.value = {
+    data: registration,
+    phase: registration.status === 'success' ? 'success' : registration.accessCode ? 'prompt' : 'failed',
+    busy: '',
+    notice: '',
+    error: '',
+  }
+  if (payment.value.phase === 'prompt') openAgentPrompt()
+}
+
+function openAgentPrompt() {
+  const current = payment.value
+  if (!current?.data?.accessCode) return
+  closePopup()
+  try {
+    popupHandle = openPaystackPopup(current.data.accessCode, {
+      onSuccess() {
+        handleAgentPaymentSuccess()
+      },
+      onCancel() {
+        handleAgentPaymentCancel()
+      },
+      onError(err) {
+        handleAgentPaymentError(err)
+      },
+    })
+  } catch {
+    current.phase = 'failed'
+    current.error = 'Could not open the payment window. Please try again.'
+  }
+}
+
+async function handleAgentPaymentSuccess() {
+  const current = payment.value
+  if (!current) return
+  popupHandle = null
+  current.busy = 'verify'
+  current.error = ''
+  current.notice = 'Payment received. Confirming your agent account…'
+  try {
+    const result = await api.verifyAgentSignup(current.data.reference)
+    if (payment.value !== current) return
+    saveSession(result)
+    form.password = ''
+    payment.value = null
+    await router.push('/dashboard')
+  } catch (err) {
+    if (payment.value !== current) return
+    current.phase = 'delayed'
+    if (err.status === 409) {
+      current.notice = 'Payment received. Waiting for Paystack to confirm…'
+    } else {
+      current.notice = ''
+      current.error = err.message
+    }
+  } finally {
+    if (payment.value === current) current.busy = ''
+  }
+}
+
+function handleAgentPaymentCancel() {
+  const current = payment.value
+  if (!current) return
+  popupHandle = null
+  current.phase = 'failed'
+  current.notice = ''
+  current.error = 'Payment was cancelled. No agent account was created.'
+}
+
+function handleAgentPaymentError(err) {
+  const current = payment.value
+  if (!current) return
+  popupHandle = null
+  current.phase = 'failed'
+  current.notice = ''
+  current.error = err?.message || 'Could not complete the payment. Please try again.'
+}
+
+async function verifyAgentPayment() {
+  const current = payment.value
+  if (!current || current.busy) return
+  current.busy = 'verify'
+  current.error = ''
+  try {
+    const result = await api.verifyAgentSignup(current.data.reference)
+    if (payment.value !== current) return
+    saveSession(result)
+    form.password = ''
+    payment.value = null
+    await router.push('/dashboard')
+  } catch (err) {
+    if (payment.value !== current) return
+    if (err.status === 409) {
+      current.phase = 'delayed'
+      current.notice = 'Paystack has not confirmed this payment yet. Check your phone and try again.'
+      current.error = ''
+    } else {
+      current.error = err.message
+    }
+  } finally {
+    if (payment.value === current) current.busy = ''
+  }
+}
+
+function retryAgentPayment() {
+  closePopup()
+  payment.value = null
+  submit()
+}
+
+function cancelAgentPayment() {
+  closePopup()
+  payment.value = null
+  submitError.value = 'Payment cancelled. No agent account was created.'
+}
+
+onUnmounted(closePopup)
 </script>
 
 <template>
@@ -242,7 +375,80 @@ async function submit() {
 
               <p v-if="submitError" class="text-sm text-red-300" role="alert">{{ submitError }}</p>
 
+              <div v-if="payment" class="rounded-2xl border border-sun-400/40 bg-sun-400/10 p-4">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p class="text-sm font-bold text-mist-50">Agent registration payment</p>
+                    <p class="mt-1 text-sm text-mist-300">
+                      Pay {{ formatCedis(payment.data.amount) }} once to activate your agent account.
+                    </p>
+                  </div>
+                  <span class="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-wider text-mist-200 uppercase">
+                    Mobile Money
+                  </span>
+                </div>
+
+                <p v-if="payment.notice" class="mt-3 text-sm text-mist-200" role="status">{{ payment.notice }}</p>
+                <p v-if="payment.error" class="mt-3 text-sm text-red-300" role="alert">{{ payment.error }}</p>
+                <p v-if="payment.phase === 'prompt'" class="mt-3 text-xs leading-relaxed text-mist-400">
+                  Approve the prompt in the Paystack window. If the window closed, reopen it below.
+                </p>
+
+                <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <template v-if="payment.phase === 'prompt'">
+                    <button
+                      type="button"
+                      class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300"
+                      @click="openAgentPrompt"
+                    >
+                      Reopen payment window
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-ink-800"
+                      @click="cancelAgentPayment"
+                    >
+                      Cancel
+                    </button>
+                  </template>
+                  <template v-else-if="payment.phase === 'delayed'">
+                    <button
+                      type="button"
+                      class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300 disabled:opacity-60"
+                      :disabled="Boolean(payment.busy)"
+                      @click="verifyAgentPayment"
+                    >
+                      {{ payment.busy === 'verify' ? 'Verifying…' : 'Verify payment' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-ink-800"
+                      @click="cancelAgentPayment"
+                    >
+                      Cancel
+                    </button>
+                  </template>
+                  <template v-else>
+                    <button
+                      type="button"
+                      class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300"
+                      @click="retryAgentPayment"
+                    >
+                      Try payment again
+                    </button>
+                    <button
+                      type="button"
+                      class="rounded-xl border border-ink-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-ink-800"
+                      @click="cancelAgentPayment"
+                    >
+                      Cancel
+                    </button>
+                  </template>
+                </div>
+              </div>
+
               <button
+                v-if="!payment"
                 type="submit"
                 class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sun-400 px-6 py-3.5 text-base font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 active:bg-sun-500 disabled:opacity-60"
                 :disabled="submitting"
@@ -259,7 +465,7 @@ async function submit() {
                 >
                   <path d="M12 3a9 9 0 1 0 9 9" />
                 </svg>
-                {{ submitting ? 'Creating account…' : 'Create account' }}
+                {{ submitting ? 'Creating account…' : form.accountType === 'agent' ? 'Continue to agent payment' : 'Create account' }}
               </button>
             </form>
 

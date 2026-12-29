@@ -1,10 +1,39 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { api } from '@/lib/api'
 import { getSession } from '@/lib/auth'
+import { formatCedis } from '@/lib/format'
 
 const role = getSession()?.user?.role
 const visible = ref(role !== 'agent' && role !== 'admin')
+const registration = ref({ free: true, price_pesewas: 0, price: 0 })
+
+const isPaid = computed(() => !registration.value.free && Number(registration.value.price_pesewas) > 0)
+const priceLabel = computed(() => formatCedis(registration.value.price))
+const costLabel = computed(() => (isPaid.value ? `${priceLabel.value} one-time` : 'Free to join'))
+const ctaLabel = computed(() => (isPaid.value ? `Become a seller · ${priceLabel.value}` : 'Become a seller'))
+const noteLabel = computed(() =>
+  isPaid.value
+    ? `${priceLabel.value} one-time fee · Manage everything from your dashboard`
+    : 'Free to join · Manage everything from your dashboard',
+)
+
+async function loadRegistration() {
+  try {
+    const data = await api.agentRegistration()
+    const info = data?.agent_registration
+    if (info) {
+      registration.value = {
+        free: Boolean(info.free),
+        price_pesewas: Number(info.price_pesewas) || 0,
+        price: Number(info.price) || 0,
+      }
+    }
+  } catch {
+    // Keep the free default if pricing cannot be loaded.
+  }
+}
 
 let previousOverflow = ''
 let scrollLocked = false
@@ -61,6 +90,7 @@ function onKeydown(event) {
 }
 
 onMounted(() => {
+  loadRegistration()
   if (!visible.value) return
   lockScroll()
   window.addEventListener('keydown', onKeydown)
@@ -104,14 +134,19 @@ onUnmounted(() => {
 
         <div class="seller-grid">
           <div class="seller-main">
-            <span class="seller-eyebrow">
-              <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 9.5 5.5 5h13L20 9.5" />
-                <path d="M4 9.5h16V20H4z" />
-                <path d="M9 20v-5h6v5" />
-              </svg>
-              Sell on DataSpot
-            </span>
+            <div class="seller-eyebrows">
+              <span class="seller-eyebrow">
+                <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 9.5 5.5 5h13L20 9.5" />
+                  <path d="M4 9.5h16V20H4z" />
+                  <path d="M9 20v-5h6v5" />
+                </svg>
+                Sell on DataSpot
+              </span>
+              <span class="seller-cost" :class="isPaid ? 'seller-cost--paid' : 'seller-cost--free'">
+                {{ costLabel }}
+              </span>
+            </div>
 
             <h2 id="seller-sheet-title" class="seller-title">
               Your own data store.
@@ -144,7 +179,7 @@ onUnmounted(() => {
 
             <div class="seller-actions">
               <RouterLink to="/signup?type=agent" class="seller-cta" @click="dismiss">
-                Become a seller
+                {{ ctaLabel }}
                 <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12h14" />
                   <path d="M13 6l6 6-6 6" />
@@ -157,7 +192,7 @@ onUnmounted(() => {
               <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M5 12.5l4.5 4.5L19 7.5" />
               </svg>
-              Free to join · Manage everything from your dashboard
+              {{ noteLabel }}
             </p>
           </div>
 
@@ -314,6 +349,37 @@ onUnmounted(() => {
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+
+.seller-eyebrows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.seller-cost {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.34rem 0.68rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.seller-cost--free {
+  border: 1px solid rgb(61 220 151 / 0.34);
+  background: rgb(61 220 151 / 0.12);
+  color: #7ef0bd;
+}
+
+.seller-cost--paid {
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.09);
+  color: #f2f7ff;
 }
 
 .seller-title {

@@ -3,7 +3,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession, updateSessionUser } from '@/lib/auth'
+import { formatCedis } from '@/lib/format'
 import { formatPhone, isValidPhone } from '@/lib/orders'
+import { useAgentUpgrade } from '@/lib/useAgentUpgrade'
 
 const router = useRouter()
 const profile = reactive({ name: '', email: '', phone: '' })
@@ -20,35 +22,25 @@ const passwordSuccess = ref('')
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const myRole = ref(getSession()?.user?.role ?? 'user')
-const agentUpgrading = ref(false)
-const agentError = ref('')
+const {
+  agentUpgrading,
+  agentError,
+  agentPayment,
+  becomeAgent,
+  verifyAgentPayment,
+  retryAgentPayment,
+  cancelAgentPayment,
+  reopenAgentPayment,
+} = useAgentUpgrade(async (user) => {
+  myRole.value = user.role
+  await router.push({ name: 'dashboard-agent-store' })
+})
 
 function fillProfile(user) {
   profile.name = user?.name ?? ''
   profile.email = user?.email ?? ''
   profile.phone = user?.phone ?? ''
   if (user?.role) myRole.value = user.role
-}
-
-async function becomeAgent() {
-  if (agentUpgrading.value) return
-  agentUpgrading.value = true
-  agentError.value = ''
-  try {
-    const result = await api.accountBecomeAgent(getSession().token)
-    updateSessionUser(result.user)
-    myRole.value = result.user.role
-    await router.push({ name: 'dashboard-agent-store' })
-  } catch (err) {
-    if (err.status === 401) {
-      clearSession()
-      await router.replace('/login')
-      return
-    }
-    agentError.value = err.message
-  } finally {
-    agentUpgrading.value = false
-  }
 }
 
 onMounted(async () => {
@@ -165,13 +157,83 @@ async function savePassword() {
       <p v-if="agentError" class="mt-3 rounded-xl border border-red-400/40 bg-red-400/10 px-3.5 py-3 text-sm text-red-200" role="alert">
         {{ agentError }}
       </p>
+      <div v-if="agentPayment" class="mt-4 rounded-2xl border border-sun-400/40 bg-sun-400/10 p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p class="text-sm font-bold text-white">Agent registration payment</p>
+            <p class="mt-1 text-sm text-mist-300">
+              Pay {{ formatCedis(agentPayment.data.amount) }} once to activate your agent account.
+            </p>
+          </div>
+          <span class="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold tracking-wider text-mist-200 uppercase">
+            Mobile Money
+          </span>
+        </div>
+        <p v-if="agentPayment.notice" class="mt-3 text-sm text-mist-200" role="status">{{ agentPayment.notice }}</p>
+        <p v-if="agentPayment.error" class="mt-3 text-sm text-red-300" role="alert">{{ agentPayment.error }}</p>
+        <p v-if="agentPayment.phase === 'prompt'" class="mt-3 text-xs text-mist-400">
+          Approve the prompt in the Paystack window. If it closed, reopen it below.
+        </p>
+        <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+          <template v-if="agentPayment.phase === 'prompt'">
+            <button
+              type="button"
+              class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300"
+              @click="reopenAgentPayment"
+            >
+              Reopen payment window
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-dash-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-dash-800"
+              @click="cancelAgentPayment"
+            >
+              Cancel
+            </button>
+          </template>
+          <template v-else-if="agentPayment.phase === 'delayed'">
+            <button
+              type="button"
+              class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300 disabled:opacity-60"
+              :disabled="Boolean(agentPayment.busy)"
+              @click="verifyAgentPayment"
+            >
+              {{ agentPayment.busy === 'verify' ? 'Verifying…' : 'Verify payment' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-dash-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-dash-800"
+              @click="cancelAgentPayment"
+            >
+              Cancel
+            </button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="flex-1 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 hover:bg-sun-300"
+              @click="retryAgentPayment"
+            >
+              Try payment again
+            </button>
+            <button
+              type="button"
+              class="rounded-xl border border-dash-600 px-4 py-2.5 text-sm font-semibold text-mist-200 hover:bg-dash-800"
+              @click="cancelAgentPayment"
+            >
+              Cancel
+            </button>
+          </template>
+        </div>
+      </div>
       <button
+        v-if="!agentPayment"
         type="button"
         class="mt-4 rounded-xl bg-sun-400 px-4 py-2.5 text-sm font-bold text-ink-950 transition hover:bg-sun-300 disabled:opacity-60"
         :disabled="agentUpgrading"
         @click="becomeAgent"
       >
-        {{ agentUpgrading ? 'Upgrading…' : 'Become an agent' }}
+        {{ agentUpgrading ? 'Starting payment…' : 'Become an agent' }}
       </button>
     </section>
 
