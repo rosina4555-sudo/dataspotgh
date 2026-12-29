@@ -96,6 +96,14 @@ const adminTabs = [
     paths: ['M4 7h16v10H4z', 'M8 7v10', 'M16 7v10', 'M11 11h2'],
   },
   {
+    id: 'notifications',
+    label: 'Notifications',
+    title: 'Notifications',
+    subtitle: 'Create banners for the guest page and dashboards.',
+    tile: 'bg-[#17345c] text-[#4da3ff]',
+    paths: ['M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6', 'M10 19a2 2 0 0 0 4 0'],
+  },
+  {
     id: 'profile',
     label: 'Profile',
     title: 'Profile',
@@ -200,6 +208,149 @@ const promoScheduleCount = computed(() => Number(promoSchedule.daysPerWeek) || 1
 const promoScheduleValid = computed(
   () => promoScheduleAllDays.value || promoScheduleOrdered.value.length === promoScheduleCount.value,
 )
+
+const notifications = ref([])
+const notificationSaving = ref(false)
+const notificationActionLoading = ref('')
+const editingNotificationId = ref(null)
+const notificationForm = reactive({
+  title: '',
+  message: '',
+  tone: 'info',
+  permanent: true,
+  expiresAt: '',
+})
+const NOTIFICATION_TONES = [
+  { value: 'info', label: 'Info (blue)' },
+  { value: 'success', label: 'Good news (green)' },
+  { value: 'warning', label: 'Warning (amber)' },
+  { value: 'promo', label: 'Promo (yellow)' },
+]
+
+function defaultNotificationExpires() {
+  return isoToLocalInput(new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString())
+}
+
+function isoToLocalInput(iso) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function resetNotificationForm() {
+  editingNotificationId.value = null
+  notificationForm.title = ''
+  notificationForm.message = ''
+  notificationForm.tone = 'info'
+  notificationForm.permanent = true
+  notificationForm.expiresAt = ''
+}
+
+function startEditNotification(item) {
+  editingNotificationId.value = item.id
+  notificationForm.title = item.title ?? ''
+  notificationForm.message = item.message ?? ''
+  notificationForm.tone = item.tone ?? 'info'
+  notificationForm.permanent = Boolean(item.permanent)
+  notificationForm.expiresAt = item.expires_at ? isoToLocalInput(item.expires_at) : defaultNotificationExpires()
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function notificationToneLabel(tone) {
+  return NOTIFICATION_TONES.find((item) => item.value === tone)?.label.replace(/ \(.+\)$/, '') ?? 'Info'
+}
+
+function notificationToneClass(tone) {
+  if (tone === 'success') return 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
+  if (tone === 'warning') return 'bg-sun-400/15 text-sun-300 ring-1 ring-sun-400/40'
+  if (tone === 'promo') return 'bg-[#ff9f43]/15 text-[#ffc38a] ring-1 ring-[#ff9f43]/40'
+  return 'bg-sky-400/15 text-sky-300 ring-1 ring-sky-400/40'
+}
+
+function notificationStatusClass(status) {
+  if (status === 'active') return 'bg-mint-400/15 text-mint-400 ring-1 ring-mint-400/40'
+  if (status === 'expired') return 'bg-red-400/15 text-red-300 ring-1 ring-red-400/40'
+  return 'bg-dash-800 text-mist-300 ring-1 ring-dash-600'
+}
+
+async function saveNotification() {
+  const session = getSession()
+  if (!session) return
+  actionError.value = ''
+  actionSuccess.value = ''
+  const message = notificationForm.message.trim()
+  if (!message) {
+    actionError.value = 'Enter a message for the notification.'
+    return
+  }
+  if (!notificationForm.permanent && !notificationForm.expiresAt) {
+    actionError.value = 'Choose when the notification ends.'
+    return
+  }
+  notificationSaving.value = true
+  try {
+    const payload = {
+      title: notificationForm.title.trim(),
+      message,
+      tone: notificationForm.tone,
+      permanent: notificationForm.permanent,
+      expires_at: notificationForm.permanent
+        ? null
+        : `${notificationForm.expiresAt.replace('T', ' ')}:00`,
+    }
+    if (editingNotificationId.value) {
+      await api.adminUpdateNotification(session.token, editingNotificationId.value, payload)
+      actionSuccess.value = 'Notification updated.'
+    } else {
+      await api.adminCreateNotification(session.token, payload)
+      actionSuccess.value = 'Notification created.'
+    }
+    resetNotificationForm()
+    await loadTab('notifications', 1)
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    notificationSaving.value = false
+  }
+}
+
+async function toggleNotification(item) {
+  const session = getSession()
+  if (!session) return
+  notificationActionLoading.value = String(item.id)
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    await api.adminUpdateNotification(session.token, item.id, { is_active: !item.is_active })
+    actionSuccess.value = item.is_active ? 'Notification paused.' : 'Notification is active again.'
+    await loadTab('notifications', 1)
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    notificationActionLoading.value = ''
+  }
+}
+
+async function deleteNotification(item) {
+  const label = item.title || item.message.slice(0, 40)
+  if (!window.confirm(`Delete this notification: "${label}"?`)) return
+  const session = getSession()
+  if (!session) return
+  notificationActionLoading.value = String(item.id)
+  actionError.value = ''
+  actionSuccess.value = ''
+  try {
+    await api.adminDeleteNotification(session.token, item.id)
+    if (editingNotificationId.value === item.id) resetNotificationForm()
+    actionSuccess.value = 'Notification deleted.'
+    await loadTab('notifications', 1)
+  } catch (error) {
+    actionError.value = error.message
+  } finally {
+    notificationActionLoading.value = ''
+  }
+}
 
 function changePromoScheduleCount() {
   const count = Math.min(7, Math.max(1, Number(promoSchedule.daysPerWeek) || 1))
@@ -526,6 +677,10 @@ async function loadTab(tab = activeTab.value, pageNumber = pages[tab] || 1) {
     } else if (tab === 'packages') {
       result = await api.adminPackages(session.token, pageNumber, 10, packageFilters)
       data.value.packages = result.packages ?? []
+    } else if (tab === 'notifications') {
+      const notificationResult = await api.adminNotifications(session.token)
+      notifications.value = notificationResult.notifications ?? []
+      return
     } else if (tab === 'promo') {
       const [promoResult, bundleResult] = await Promise.all([
         api.adminPromoCodes(session.token, 'all'),
@@ -3200,6 +3355,180 @@ onMounted(load)
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </section>
+          </div>
+
+          <div v-else-if="activeTab === 'notifications'" class="mt-6 space-y-4">
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">
+                    {{ editingNotificationId ? 'Edit notification' : 'Create notification' }}
+                  </h2>
+                  <p class="mt-1 max-w-3xl text-sm text-mist-300">
+                    Shows as a banner on the guest page and dashboards. A permanent banner stays until you pause or delete it. If a user hides it, it shows again after the page reloads. A timed banner stops at the time you set.
+                  </p>
+                </div>
+                <button
+                  v-if="editingNotificationId"
+                  type="button"
+                  class="rounded-xl border border-dash-700 px-4 py-2 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800"
+                  @click="resetNotificationForm"
+                >
+                  Cancel edit
+                </button>
+              </div>
+
+              <form class="mt-4 grid gap-3" @submit.prevent="saveNotification">
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="block">
+                    <span class="mb-1.5 block text-xs font-semibold text-mist-300">Title (optional)</span>
+                    <input
+                      v-model="notificationForm.title"
+                      type="text"
+                      maxlength="120"
+                      class="field"
+                      placeholder="For example: Weekend offer"
+                    />
+                  </label>
+                  <label class="block">
+                    <span class="mb-1.5 block text-xs font-semibold text-mist-300">Style</span>
+                    <select v-model="notificationForm.tone" class="field" aria-label="Notification style">
+                      <option v-for="tone in NOTIFICATION_TONES" :key="tone.value" :value="tone.value">
+                        {{ tone.label }}
+                      </option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">Message</span>
+                  <textarea
+                    v-model="notificationForm.message"
+                    rows="3"
+                    maxlength="500"
+                    class="field resize-y"
+                    placeholder="Write the message users will see."
+                    required
+                  ></textarea>
+                </label>
+
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label
+                    class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors duration-150"
+                    :class="notificationForm.permanent ? 'border-sun-400 bg-sun-400/10' : 'border-dash-700 bg-dash-900/50 hover:bg-dash-850'"
+                  >
+                    <input v-model="notificationForm.permanent" type="radio" :value="true" class="mt-1 accent-[#ffd12e]" />
+                    <span>
+                      <span class="block text-sm font-semibold text-white">Permanent</span>
+                      <span class="mt-0.5 block text-xs text-mist-400">No end time. Stays live until you pause or delete it.</span>
+                    </span>
+                  </label>
+                  <label
+                    class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors duration-150"
+                    :class="!notificationForm.permanent ? 'border-sun-400 bg-sun-400/10' : 'border-dash-700 bg-dash-900/50 hover:bg-dash-850'"
+                  >
+                    <input v-model="notificationForm.permanent" type="radio" :value="false" class="mt-1 accent-[#ffd12e]" />
+                    <span>
+                      <span class="block text-sm font-semibold text-white">Set end time</span>
+                      <span class="mt-0.5 block text-xs text-mist-400">Shows until the time you choose, then hides itself.</span>
+                    </span>
+                  </label>
+                </div>
+
+                <label v-if="!notificationForm.permanent" class="block sm:max-w-sm">
+                  <span class="mb-1.5 block text-xs font-semibold text-mist-300">End date and time</span>
+                  <input
+                    v-model="notificationForm.expiresAt"
+                    type="datetime-local"
+                    class="field"
+                    aria-label="Notification end date and time"
+                  />
+                </label>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    class="inline-flex items-center gap-2 rounded-xl bg-sun-400 px-5 py-3 text-sm font-bold text-ink-950 transition-colors duration-150 hover:bg-sun-300 disabled:opacity-60"
+                    :disabled="notificationSaving"
+                  >
+                    {{ notificationSaving ? 'Saving…' : editingNotificationId ? 'Save changes' : 'Create notification' }}
+                  </button>
+                  <button
+                    v-if="editingNotificationId"
+                    type="button"
+                    class="rounded-xl border border-dash-700 px-4 py-3 text-sm font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800"
+                    @click="resetNotificationForm"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section class="dash-card p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-display text-lg font-bold text-white">Notifications</h2>
+                <span class="text-xs text-mist-400">{{ notifications.length }} total</span>
+              </div>
+
+              <div v-if="listLoading && notifications.length === 0" class="mt-4 rounded-xl border border-dash-700 bg-dash-900/60 p-6 text-center text-sm text-mist-300">
+                Loading notifications…
+              </div>
+              <div v-else-if="notifications.length === 0" class="mt-4 rounded-xl border border-dash-700 bg-dash-900/60 p-6 text-center text-sm text-mist-300">
+                No notifications yet. Create one above.
+              </div>
+              <div v-else class="mt-4 space-y-3">
+                <article
+                  v-for="item in notifications"
+                  :key="item.id"
+                  class="rounded-xl border border-dash-700 bg-dash-900/60 p-4"
+                >
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase" :class="notificationToneClass(item.tone)">
+                          {{ notificationToneLabel(item.tone) }}
+                        </span>
+                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase" :class="notificationStatusClass(item.status)">
+                          {{ item.status }}
+                        </span>
+                        <span class="text-[11px] text-mist-400">
+                          {{ item.permanent ? 'Permanent' : `Ends ${formatDateTime(item.expires_at)}` }}
+                        </span>
+                      </div>
+                      <h3 v-if="item.title" class="mt-2 font-display text-base font-bold text-white">{{ item.title }}</h3>
+                      <p class="mt-1 text-sm whitespace-pre-line text-mist-200">{{ item.message }}</p>
+                    </div>
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        class="rounded-lg border border-dash-700 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800 disabled:opacity-50"
+                        :disabled="notificationActionLoading === String(item.id)"
+                        @click="startEditNotification(item)"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded-lg border border-dash-700 px-3 py-1.5 text-xs font-semibold text-mist-200 transition-colors duration-150 hover:bg-dash-800 disabled:opacity-50"
+                        :disabled="notificationActionLoading === String(item.id)"
+                        @click="toggleNotification(item)"
+                      >
+                        {{ item.is_active ? 'Pause' : 'Resume' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold text-red-300 transition-colors duration-150 hover:bg-red-400/10 disabled:opacity-50"
+                        :disabled="notificationActionLoading === String(item.id)"
+                        @click="deleteNotification(item)"
+                      >
+                        {{ notificationActionLoading === String(item.id) ? 'Working…' : 'Delete' }}
+                      </button>
+                    </div>
+                  </div>
+                </article>
               </div>
             </section>
           </div>

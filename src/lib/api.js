@@ -69,6 +69,9 @@ export const api = {
   contact() {
     return request('/api/contact')
   },
+  notifications() {
+    return request('/api/notifications')
+  },
   createOrder(payload) {
     return request('/api/orders', { method: 'POST', body: payload })
   },
@@ -302,5 +305,17 @@ export const api = {
   },
   adminUpdatePromoSchedule(token, payload) {
     return request('/api/admin/promo-schedule', { method: 'PUT', body: payload, token })
+  },
+  adminNotifications(token) {
+    return request('/api/admin/notifications', { token })
+  },
+  adminCreateNotification(token, payload) {
+    return request('/api/admin/notifications', { method: 'POST', body: payload, token })
+  },
+  adminUpdateNotification(token, id, payload) {
+    return request(`/api/admin/notifications/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload, token })
+  },
+  adminDeleteNotification(token, id) {
+    return request(`/api/admin/notifications/${encodeURIComponent(id)}`, { method: 'DELETE', token })
   },
 }

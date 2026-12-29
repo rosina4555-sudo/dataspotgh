@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/BrandLogo.vue'
+import NotificationBanner from '@/components/NotificationBanner.vue'
 import PromoBanner from '@/components/PromoBanner.vue'
 import PromoRedeemWidget from '@/components/PromoRedeemWidget.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
@@ -260,6 +261,7 @@ function signOut() {
       </aside>
 
       <div class="min-w-0">
+        <NotificationBanner embedded />
         <PromoBanner />
         <div class="mb-5">
           <p class="text-[11px] font-semibold tracking-[0.18em] text-mist-400 uppercase lg:hidden">My account</p>
