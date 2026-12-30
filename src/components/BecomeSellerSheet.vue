@@ -11,6 +11,30 @@ const visible = ref(false)
 const registration = ref({ free: true, price_pesewas: 0, price: 0, popup_enabled: true })
 let active = true
 
+// Show the popup on a visit, then keep it dormant for 24 hours.
+const POPUP_STORAGE_KEY = 'dataspot_seller_popup_last_shown'
+const POPUP_COOLDOWN_MS = 24 * 60 * 60 * 1000
+
+function popupCanShow() {
+  try {
+    const raw = window.localStorage.getItem(POPUP_STORAGE_KEY)
+    if (!raw) return true
+    const lastShown = Number(raw)
+    if (!Number.isFinite(lastShown)) return true
+    return Date.now() - lastShown >= POPUP_COOLDOWN_MS
+  } catch {
+    return true
+  }
+}
+
+function markPopupShown() {
+  try {
+    window.localStorage.setItem(POPUP_STORAGE_KEY, String(Date.now()))
+  } catch {
+    // The popup still works when browser storage is unavailable.
+  }
+}
+
 const isPaid = computed(() => !registration.value.free && Number(registration.value.price_pesewas) > 0)
 const priceLabel = computed(() => formatCedis(registration.value.price))
 const costLabel = computed(() => (isPaid.value ? `${priceLabel.value} one-time` : 'Free to join'))
@@ -96,7 +120,9 @@ onMounted(async () => {
   if (!allowed) return
   await loadRegistration()
   if (!active || registration.value.popup_enabled === false) return
+  if (!popupCanShow()) return
   visible.value = true
+  markPopupShown()
   lockScroll()
   window.addEventListener('keydown', onKeydown)
 })
