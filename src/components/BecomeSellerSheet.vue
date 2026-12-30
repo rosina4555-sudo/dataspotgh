@@ -11,9 +11,9 @@ const visible = ref(false)
 const registration = ref({ free: true, price_pesewas: 0, price: 0, popup_enabled: true })
 let active = true
 
-// Show the popup on a visit, then keep it dormant for 24 hours.
+// Show the popup on a visit, then keep it dormant for 30 minutes.
 const POPUP_STORAGE_KEY = 'dataspot_seller_popup_last_shown'
-const POPUP_COOLDOWN_MS = 24 * 60 * 60 * 1000
+const POPUP_COOLDOWN_MS = 30 * 60 * 1000
 
 function popupCanShow() {
   try {
