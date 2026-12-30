@@ -77,7 +77,6 @@ const year = new Date().getFullYear()
         class="page-wrap flex flex-col gap-2 py-5 text-xs text-mist-500 sm:flex-row sm:items-center sm:justify-between"
       >
         <p>© {{ year }} DataSpot GH. All prices in Ghana cedis.</p>
-        <p>Frontend preview. Payments are not connected yet.</p>
       </div>
     </div>
   </footer>
