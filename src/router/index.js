@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { getSession, isAdmin } from '../lib/auth'
+import { applyRouteSeo } from '../lib/seo'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -14,27 +15,62 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: () => import('../views/LoginView.vue'),
+      meta: {
+        noindex: true,
+        seo: {
+          title: 'Sign In | DataSpot GH – Cheap Data Bundles in Ghana',
+          description:
+            'Sign in to your DataSpot GH account to buy cheap MTN, Telecel, AirtelTigo and MashUp data bundles, track orders and manage your account.',
+        },
+      },
     },
     {
       path: '/signup',
       name: 'signup',
       component: () => import('../views/SignupView.vue'),
+      meta: {
+        seo: {
+          title: 'Create a Free Account or Become a Data Agent in Ghana | DataSpot GH',
+          description:
+            'Create a free DataSpot GH account to buy cheap data bundles in Ghana for MTN, Telecel, AirtelTigo and MashUp. Save numbers, track orders, or become a data agent and open your own store.',
+        },
+      },
     },
     {
       path: '/about',
       name: 'about',
       component: () => import('../views/AboutView.vue'),
+      meta: {
+        seo: {
+          title: 'About DataSpot GH | Cheap Data Bundles in Ghana',
+          description:
+            'Learn about DataSpot GH, the online shop for cheap MTN, Telecel, AirtelTigo and MashUp data bundles and MTN AFA registrations in Ghana.',
+        },
+      },
     },
     {
       path: '/store/:slug',
       name: 'store',
       component: () => import('../views/StoreView.vue'),
-      meta: { bareLayout: true, title: 'Store' },
+      meta: {
+        bareLayout: true,
+        title: 'Store',
+        seo: {
+          title: 'Buy Data Bundles Online in Ghana | DataSpot GH',
+          description:
+            'Buy cheap data bundles in Ghana from a DataSpot GH agent store. Get MTN, Telecel, AirtelTigo and MashUp data with Mobile Money payment.',
+        },
+      },
     },
     {
       path: '/dashboard',
       component: () => import('../views/dashboard/DashboardLayout.vue'),
-      meta: { requiresAuth: true, appLayout: true },
+      meta: {
+        requiresAuth: true,
+        appLayout: true,
+        noindex: true,
+        seo: { title: 'Dashboard | DataSpot GH' },
+      },
       children: [
         {
           path: '',
@@ -108,9 +144,13 @@ const router = createRouter({
       path: '/admin',
       name: 'admin',
       component: () => import('../views/AdminView.vue'),
-      meta: { appLayout: true },
+      meta: { appLayout: true, noindex: true, seo: { title: 'Admin | DataSpot GH' } },
     },
   ],
+})
+
+router.afterEach((to) => {
+  applyRouteSeo(to)
 })
 
 router.beforeEach((to) => {

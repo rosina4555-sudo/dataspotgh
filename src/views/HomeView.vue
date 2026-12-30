@@ -194,6 +194,68 @@ const memberPerks = [
       </div>
     </section>
 
+    <section id="networks" class="scroll-mt-24 border-b border-ink-800/70 py-14 sm:py-20">
+      <div class="page-wrap">
+        <h2
+          class="font-display text-3xl font-bold tracking-tight text-mist-50 sm:text-4xl"
+        >
+          Cheap data bundles in Ghana for every network
+        </h2>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-mist-300 sm:text-base">
+          DataSpot GH is an online data shop in Ghana. Buy cheap data in Ghana and get your bundle
+          sent to your number right after you pay with Mobile Money. Pay in Ghana cedis. No account
+          is needed for guest checkout.
+        </p>
+
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">Cheap MTN data</h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Buy cheap MTN data bundles in Ghana for daily, weekly and monthly use. Choose MTN
+              bundles or MTN Express for faster delivery. Prices show before you pay.
+            </p>
+          </article>
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">Telecel data bundles</h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Buy Telecel data bundles online in Ghana for your 020 and 050 numbers. Pick a size,
+              pay with Mobile Money, and get your data sent to your phone.
+            </p>
+          </article>
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">AirtelTigo data bundles</h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Buy AirtelTigo data bundles in Ghana at clear prices. Top up your AirtelTigo number
+              in minutes with MoMo payment and fast delivery.
+            </p>
+          </article>
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">MashUp data bundles</h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Buy MashUp data bundles with long validity. Good for small phones and light browsing
+              in Ghana. Pay with Mobile Money and get it sent to your number.
+            </p>
+          </article>
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">MTN AFA registration</h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Register MTN AFA online in Ghana from your phone. Bring your name, phone number and
+              Ghana Card details. Track the status of your AFA order in your account.
+            </p>
+          </article>
+          <article class="rounded-2xl border border-ink-700 bg-ink-850/70 p-5">
+            <h3 class="font-display text-lg font-bold text-mist-50">
+              Become a data agent in Ghana
+            </h3>
+            <p class="mt-2 text-sm leading-relaxed text-mist-300">
+              Start your own data business on DataSpot GH. Open your own data store, set your own
+              prices, share your store link, and withdraw your earnings to Mobile Money.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="pb-16 sm:pb-24">
       <div class="page-wrap">
         <div

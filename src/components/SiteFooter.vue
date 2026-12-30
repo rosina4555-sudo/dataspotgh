@@ -20,8 +20,9 @@ const year = new Date().getFullYear()
           <BrandLogo />
         </RouterLink>
         <p class="mt-4 max-w-xs text-sm leading-relaxed text-mist-400">
-          Data bundles for MTN, AirtelTigo, Telecel, and MashUp. Guest checkout first, accounts
-          when you want them.
+          DataSpot GH is an online shop for cheap data bundles in Ghana. Buy MTN, AirtelTigo,
+          Telecel, and MashUp data with Mobile Money. Guest checkout first, accounts when you want
+          them.
         </p>
       </div>
 

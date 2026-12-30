@@ -14,6 +14,7 @@ import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import DeliveryStatsBanner from '@/components/DeliveryStatsBanner.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { theme } from '@/lib/theme'
+import { applySeo } from '@/lib/seo'
 
 const route = useRoute()
 const storeSlug = computed(() => String(route.params.slug ?? ''))
@@ -133,6 +134,14 @@ async function loadStore() {
     store.value = result.store ?? null
     allBundles.value = result.bundles ?? []
     afaOffer.value = result.afa ?? null
+    if (store.value?.name) {
+      const name = String(store.value.name).trim()
+      applySeo({
+        title: `${name} – Buy Cheap Data Bundles Online | DataSpot GH`,
+        description: `Buy cheap data bundles from ${name} on DataSpot GH. Get MTN, Telecel, AirtelTigo and MashUp data bundles and MTN AFA registration. Pay with Mobile Money.`,
+        path: `/store/${storeSlug.value}`,
+      })
+    }
     if (!availableNetworks.value.some((network) => network.id === activeNetworkId.value)) {
       activeNetworkId.value = availableNetworks.value[0]?.id ?? ''
     }
