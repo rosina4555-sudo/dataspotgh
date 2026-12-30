@@ -1,5 +1,5 @@
 <script setup>
-import { onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { isValidPhone } from '@/lib/orders'
 import { api } from '@/lib/api'
@@ -28,7 +28,25 @@ const submitting = ref(false)
 const submitError = ref('')
 const done = ref(false)
 const payment = ref(null)
+const registration = ref({ free: true, price_pesewas: 0, price: 0 })
+const registrationLoaded = ref(false)
 let popupHandle = null
+
+const agentIsPaid = computed(
+  () => registrationLoaded.value && !registration.value.free && Number(registration.value.price_pesewas) > 0,
+)
+const agentPriceLabel = computed(() => formatCedis(registration.value.price))
+const submitLabel = computed(() => {
+  if (submitting.value) {
+    if (form.accountType !== 'agent') return 'Creating account…'
+    return agentIsPaid.value ? 'Starting payment…' : 'Creating agent account…'
+  }
+  if (form.accountType !== 'agent') return 'Create account'
+  if (!registrationLoaded.value) return 'Continue'
+  return agentIsPaid.value
+    ? `Continue to pay ${agentPriceLabel.value} and register`
+    : 'Create free agent account'
+})
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -192,6 +210,24 @@ function cancelAgentPayment() {
   submitError.value = 'Payment cancelled. No agent account was created.'
 }
 
+onMounted(async () => {
+  try {
+    const data = await api.agentRegistration()
+    const info = data?.agent_registration
+    if (info) {
+      registration.value = {
+        free: Boolean(info.free),
+        price_pesewas: Number(info.price_pesewas) || 0,
+        price: Number(info.price) || 0,
+      }
+    }
+  } catch {
+    // Keep the free default if pricing cannot be loaded.
+  } finally {
+    registrationLoaded.value = true
+  }
+})
+
 onUnmounted(closePopup)
 </script>
 
@@ -277,6 +313,9 @@ onUnmounted(closePopup)
             </div>
             <p v-if="form.accountType === 'agent'" class="mt-2 text-xs text-mist-400">
               Agent accounts can create a storefront, set bundle prices and earn profit on every sale.
+              <span v-if="registrationLoaded" class="font-semibold text-mist-200">
+                {{ agentIsPaid ? `One-time fee: ${agentPriceLabel}.` : 'Free to join.' }}
+              </span>
             </p>
 
             <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
@@ -465,7 +504,7 @@ onUnmounted(closePopup)
                 >
                   <path d="M12 3a9 9 0 1 0 9 9" />
                 </svg>
-                {{ submitting ? 'Creating account…' : form.accountType === 'agent' ? 'Continue to agent payment' : 'Create account' }}
+                {{ submitLabel }}
               </button>
             </form>
 

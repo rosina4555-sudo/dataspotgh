@@ -1,7 +1,8 @@
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '@/lib/api'
 import { clearSession, getSession, updateSessionUser } from '@/lib/auth'
+import { formatCedis } from '@/lib/format'
 import { openPaystackPopup } from '@/lib/paystack'
 
 /**
@@ -13,7 +14,32 @@ export function useAgentUpgrade(onSuccess) {
   const agentUpgrading = ref(false)
   const agentError = ref('')
   const agentPayment = ref(null)
+  const registration = ref({ free: true, price_pesewas: 0, price: 0 })
+  const registrationLoaded = ref(false)
   let popupHandle = null
+
+  const agentIsPaid = computed(
+    () => registrationLoaded.value && !registration.value.free && Number(registration.value.price_pesewas) > 0,
+  )
+  const agentPriceLabel = computed(() => formatCedis(registration.value.price))
+
+  onMounted(async () => {
+    try {
+      const data = await api.agentRegistration()
+      const info = data?.agent_registration
+      if (info) {
+        registration.value = {
+          free: Boolean(info.free),
+          price_pesewas: Number(info.price_pesewas) || 0,
+          price: Number(info.price) || 0,
+        }
+      }
+    } catch {
+      // Keep the free default if pricing cannot be loaded.
+    } finally {
+      registrationLoaded.value = true
+    }
+  })
 
   function closePopup() {
     popupHandle?.cancel()
@@ -174,6 +200,8 @@ export function useAgentUpgrade(onSuccess) {
     agentUpgrading,
     agentError,
     agentPayment,
+    agentIsPaid,
+    agentPriceLabel,
     becomeAgent,
     verifyAgentPayment,
     retryAgentPayment,

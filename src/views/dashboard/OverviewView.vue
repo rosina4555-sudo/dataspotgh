@@ -27,6 +27,8 @@ const {
   agentUpgrading,
   agentError,
   agentPayment,
+  agentIsPaid,
+  agentPriceLabel,
   becomeAgent,
   verifyAgentPayment,
   retryAgentPayment,
@@ -330,7 +332,7 @@ onMounted(load)
             :disabled="agentUpgrading"
             @click="becomeAgent"
           >
-            {{ agentUpgrading ? 'Starting payment…' : 'Open your shop' }}
+            {{ agentUpgrading ? (agentIsPaid ? 'Starting payment…' : 'Activating…') : agentIsPaid ? `Pay ${agentPriceLabel} and open your shop` : 'Open your shop' }}
           </button>
         </div>
 

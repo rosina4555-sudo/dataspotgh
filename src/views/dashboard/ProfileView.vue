@@ -26,6 +26,8 @@ const {
   agentUpgrading,
   agentError,
   agentPayment,
+  agentIsPaid,
+  agentPriceLabel,
   becomeAgent,
   verifyAgentPayment,
   retryAgentPayment,
@@ -233,7 +235,7 @@ async function savePassword() {
         :disabled="agentUpgrading"
         @click="becomeAgent"
       >
-        {{ agentUpgrading ? 'Starting payment…' : 'Become an agent' }}
+        {{ agentUpgrading ? (agentIsPaid ? 'Starting payment…' : 'Activating…') : agentIsPaid ? `Pay ${agentPriceLabel} and become an agent` : 'Become an agent' }}
       </button>
     </section>
 
