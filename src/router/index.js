@@ -59,6 +59,8 @@ const router = createRouter({
           title: 'Buy Data Bundles Online in Ghana | DataSpot GH',
           description:
             'Buy cheap data bundles in Ghana from a DataSpot GH agent store. Get MTN, Telecel, AirtelTigo and MashUp data with Mobile Money payment.',
+          image: 'https://dataspotgh.online/og-store.jpg',
+          imageAlt: 'DataSpot GH agent store – buy data bundles in Ghana',
         },
       },
     },

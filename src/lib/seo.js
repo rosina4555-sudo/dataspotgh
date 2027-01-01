@@ -2,6 +2,7 @@
 export const SITE_URL = 'https://dataspotgh.online'
 export const SITE_NAME = 'DataSpot GH'
 export const DEFAULT_IMAGE = `${SITE_URL}/og-image.jpg`
+export const STORE_IMAGE = `${SITE_URL}/og-store.jpg`
 
 export const DEFAULT_TITLE =
   'Cheap Data Bundles in Ghana – MTN, Telecel, AirtelTigo, MashUp | DataSpot GH'
@@ -79,5 +80,7 @@ export function applyRouteSeo(route) {
     path,
     noindex: route.matched.some((record) => record.meta?.noindex) || Boolean(route.meta?.noindex),
     type: meta.type ?? 'website',
+    image: meta.image ?? DEFAULT_IMAGE,
+    imageAlt: meta.imageAlt ?? 'DataSpot GH logo – cheap data bundles in Ghana',
   })
 }

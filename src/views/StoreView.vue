@@ -14,7 +14,7 @@ import WhatsAppButton from '@/components/WhatsAppButton.vue'
 import DeliveryStatsBanner from '@/components/DeliveryStatsBanner.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { theme } from '@/lib/theme'
-import { applySeo } from '@/lib/seo'
+import { applySeo, STORE_IMAGE } from '@/lib/seo'
 
 const route = useRoute()
 const storeSlug = computed(() => String(route.params.slug ?? ''))
@@ -136,10 +136,16 @@ async function loadStore() {
     afaOffer.value = result.afa ?? null
     if (store.value?.name) {
       const name = String(store.value.name).trim()
+      const seller = String(store.value.agentName ?? '').trim()
+      const description = seller
+        ? `Buy cheap data bundles from ${name} on DataSpot GH. Sold by ${seller}. Get MTN, Telecel, AirtelTigo and MashUp data bundles and MTN AFA registration. Pay with Mobile Money.`
+        : `Buy cheap data bundles from ${name} on DataSpot GH. Get MTN, Telecel, AirtelTigo and MashUp data bundles and MTN AFA registration. Pay with Mobile Money.`
       applySeo({
         title: `${name} – Buy Cheap Data Bundles Online | DataSpot GH`,
-        description: `Buy cheap data bundles from ${name} on DataSpot GH. Get MTN, Telecel, AirtelTigo and MashUp data bundles and MTN AFA registration. Pay with Mobile Money.`,
+        description,
         path: `/store/${storeSlug.value}`,
+        image: STORE_IMAGE,
+        imageAlt: `${name} – DataSpot GH agent store`,
       })
     }
     if (!availableNetworks.value.some((network) => network.id === activeNetworkId.value)) {

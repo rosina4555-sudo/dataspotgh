@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#1d2b45" />
+      <stop offset="100%" stop-color="#101828" />
+    </radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffd12e" />
+      <stop offset="100%" stop-color="#f5a300" />
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b2638" />
+      <stop offset="100%" stop-color="#141d2e" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#glow)" />
+  <circle cx="955" cy="110" r="250" fill="#ffd12e" opacity="0.06" />
+  <circle cx="160" cy="560" r="200" fill="#34d399" opacity="0.05" />
+
+  <!-- Storefront illustration -->
+  <g transform="translate(90 120)">
+    <ellipse cx="210" cy="400" rx="190" ry="22" fill="#0a121f" opacity="0.8" />
+    <!-- base -->
+    <rect x="60" y="175" width="300" height="210" rx="22" fill="url(#card)" stroke="#2c3b54" stroke-width="3" />
+    <!-- roof sign -->
+    <rect x="85" y="95" width="250" height="86" rx="18" fill="#18233a" stroke="#2c3b54" stroke-width="3" />
+    <circle cx="130" cy="138" r="24" fill="url(#sun)" />
+    <path d="M118 146a17 17 0 0 1 24 0" fill="none" stroke="#101828" stroke-width="5" stroke-linecap="round" />
+    <path d="M123 138a10 10 0 0 1 14 0" fill="none" stroke="#101828" stroke-width="5" stroke-linecap="round" />
+    <circle cx="130" cy="152" r="3.5" fill="#101828" />
+    <text x="164" y="138" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#f6f8fc">DataSpot</text>
+    <text x="282" y="138" font-family="DejaVu Sans, Arial, sans-serif" font-size="24" font-weight="700" fill="#ffd12e">GH</text>
+    <text x="164" y="159" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#9fb0c7" letter-spacing="2">AGENT STORE</text>
+
+    <!-- awning -->
+    <path d="M50 178h320l18 44H32z" fill="#ffd12e" />
+    <path d="M96 178h64l-10 44H76z" fill="#101828" opacity="0.9" />
+    <path d="M224 178h64l10 44h-64z" fill="#101828" opacity="0.9" />
+    <path d="M32 222h356l-10 16a20 20 0 0 1-34 2 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 0 20 20 0 0 1-34 2z" fill="#f5a300" />
+
+    <!-- door -->
+    <rect x="150" y="255" width="78" height="130" rx="12" fill="#101828" stroke="#2c3b54" stroke-width="3" />
+    <rect x="162" y="268" width="54" height="64" rx="8" fill="#22314b" />
+    <circle cx="208" cy="335" r="5" fill="#ffd12e" />
+
+    <!-- windows -->
+    <rect x="80" y="258" width="56" height="62" rx="10" fill="#22314b" stroke="#2c3b54" stroke-width="3" />
+    <rect x="242" y="258" width="56" height="62" rx="10" fill="#22314b" stroke="#2c3b54" stroke-width="3" />
+    <path d="M96 300l14-16 12 12 10-14" fill="none" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M258 300l14-16 12 12 10-14" fill="none" stroke="#ffd12e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- bundle cards floating -->
+    <g transform="translate(-28 250) rotate(-8)">
+      <rect width="86" height="60" rx="14" fill="#ffd12e" />
+      <text x="16" y="30" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#101828">1GB</text>
+      <text x="16" y="48" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#3b3000">MTN</text>
+    </g>
+    <g transform="translate(350 260) rotate(8)">
+      <rect width="86" height="60" rx="14" fill="#e11d48" />
+      <text x="16" y="30" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#fff">2GB</text>
+      <text x="16" y="48" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#ffe0e7">Telecel</text>
+    </g>
+  </g>
+
+  <!-- Text -->
+  <g transform="translate(600 145)">
+    <rect x="0" y="0" width="318" height="46" rx="23" fill="#ffd12e" opacity="0.14" stroke="#ffd12e" stroke-opacity="0.4" />
+    <text x="22" y="30" font-family="DejaVu Sans, Arial, sans-serif" font-size="18" font-weight="700" fill="#ffd12e" letter-spacing="2">DATA BUNDLES IN GHANA</text>
+
+    <text x="0" y="112" font-family="DejaVu Sans, Arial, sans-serif" font-size="58" font-weight="700" fill="#f6f8fc">Buy data from</text>
+    <text x="0" y="182" font-family="DejaVu Sans, Arial, sans-serif" font-size="58" font-weight="700" fill="#ffd12e">this agent’s store</text>
+
+    <text x="0" y="240" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" fill="#b9c6d8">MTN · Telecel · AirtelTigo · MashUp</text>
+    <text x="0" y="278" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" fill="#b9c6d8">Pay with Mobile Money. No account needed.</text>
+
+    <rect x="0" y="326" width="230" height="54" rx="16" fill="#ffd12e" />
+    <text x="26" y="360" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="700" fill="#101828">Shop bundles →</text>
+    <text x="255" y="360" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" fill="#8fa0b8">dataspotgh.online</text>
+  </g>
+</svg>
